@@ -1,0 +1,600 @@
+#overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(2, 12, 21, 0.54);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#dialog {
+  width: min(100%, 540px);
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #668389 transparent;
+  background: linear-gradient(150deg, rgba(15, 41, 53, 0.98), rgba(5, 20, 32, 0.99));
+  border-radius: 24px;
+  padding: 27px 29px;
+  border: 1px solid #c0e6ea3d;
+  box-shadow: 0 32px 100px #01101963;
+  outline: none;
+  overscroll-behavior: contain;
+  animation: open 0.18s ease-out;
+  touch-action: pan-y;
+}
+@keyframes open {
+  from {
+    transform: translateY(7px);
+    opacity: 0.6;
+  }
+}
+#dialog.panel-map {
+  width: min(100%, 780px);
+}
+#dialog.panel-help {
+  width: min(100%, 620px);
+}
+#dialog.panel-pause,
+#dialog.panel-confirm {
+  width: min(100%, 428px);
+}
+#dialog.panel-report {
+  width: min(100%, 638px);
+}
+.dialog-heading,
+.chart-label,
+.dialog-actions,
+.pause-stats,
+.selection-info,
+.pause-stats > div,
+.key-list > div,
+.ends {
+  display: flex;
+  align-items: center;
+}
+.dialog-heading {
+  gap: 12px;
+  margin-bottom: 23px;
+}
+.dialog-heading h2 {
+  font-size: 23px;
+  letter-spacing: 0.06em;
+}
+.dialog-symbol {
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  background: #45f1ce1c;
+  display: grid;
+  place-items: center;
+  color: var(--jade);
+}
+.dialog-symbol .ico {
+  width: 23px;
+  height: 23px;
+}
+.close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #c8ebf30c;
+  border: 1px solid var(--line);
+  margin-left: auto;
+  color: #cfe1ec;
+}
+.close .ico {
+  width: 18px;
+  height: 18px;
+}
+.dialog-actions {
+  justify-content: flex-end;
+  gap: 11px;
+  margin-top: 23px;
+}
+.dialog-actions button {
+  padding-inline: 26px;
+}
+.secondary {
+  gap: 10px;
+  background: #99aeba0d;
+  border: 1px solid var(--line);
+  color: #e0eff3;
+  font-size: 15px;
+  min-height: 46px;
+  border-radius: 12px;
+}
+.secondary .ico {
+  width: 19px;
+  height: 19px;
+}
+.map-layout {
+  display: grid;
+  grid-template-columns: 1.36fr 1fr;
+  gap: 21px;
+  align-items: stretch;
+}
+.chart-label,
+.ends {
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.chart-label span,
+.stage-row span {
+  margin-left: auto;
+  color: #afcbd2;
+  font-weight: 500;
+  font-size: 13px;
+}
+#bigmap {
+  width: 100%;
+  height: 169px;
+  display: block;
+  border: 1px solid #92f4e036;
+  border-radius: 14px;
+  overflow: hidden;
+  margin: 12px 0 16px;
+}
+#heightmap {
+  margin-top: 7px;
+  width: 100%;
+  height: 55px;
+  display: block;
+}
+.ends {
+  font: 600 13px var(--display);
+  color: #92acb5;
+  margin-top: 5px;
+}
+.ends span:first-child {
+  font-size: 11px;
+}
+.stage-row {
+  width: 100%;
+  padding: 10px 12px;
+  gap: 13px;
+  border: 1px solid #e0ffff13;
+  background: #caeaff05;
+  border-radius: 11px;
+  text-align: left;
+  color: #eef6f7;
+  font-size: 14px;
+  min-height: 41px;
+}
+.stage-row + .stage-row {
+  margin-top: 6px;
+}
+.stage-row.selected,
+.stage-row:hover {
+  border-color: #53e8c78c;
+  background: #36f4b613;
+}
+.stage-row.selected b,
+.stage-row.selected span {
+  color: var(--jade);
+}
+.stage-row em,
+.stage-row .ico {
+  width: 20px;
+  text-align: center;
+  font: italic 800 17px/1 var(--display);
+  color: #a1c1cb;
+}
+.stage-row .ico {
+  font-size: 14px;
+  color: var(--jade);
+}
+.selection-info {
+  font-size: 14px;
+  line-height: 1.7;
+  gap: 10px;
+  color: #d4e8ea;
+  margin-top: 18px;
+  padding: 12px 15px;
+  background: #82c3e40d;
+  border-radius: 12px;
+}
+.selection-info .ico {
+  color: var(--jade);
+}
+.tip,
+.confirm-text,
+.note {
+  font-size: 14px;
+  color: #c4d9df;
+  line-height: 1.85;
+}
+.note {
+  font-size: 13px;
+  color: #a1bfcb;
+  margin-top: 17px;
+}
+.key-list {
+  margin-top: 17px;
+}
+.key-list > div {
+  border-bottom: 1px solid #b6edee17;
+  min-height: 48px;
+  gap: 10px;
+  font-size: 13px;
+}
+.key-list > div > span:last-child {
+  flex: 1;
+  color: #b1ccd3;
+}
+.key-list strong {
+  min-width: 94px;
+  font-size: 14px;
+}
+.keys {
+  display: flex;
+  width: 93px;
+  gap: 6px;
+}
+.keys kbd {
+  white-space: nowrap;
+  height: 26px;
+  font-size: 13px;
+  min-width: 28px;
+}
+.pause-stats {
+  gap: 14px;
+  color: #d0e2e8;
+  padding: 4px 0 23px;
+}
+.pause-stats b {
+  margin-right: auto;
+  font-size: 16px;
+  color: #f3ffff;
+}
+.pause-stats > div {
+  gap: 6px;
+  font: 600 18px/1 var(--display);
+  white-space: nowrap;
+}
+.pause-stats .ico {
+  color: var(--jade);
+  width: 17px;
+}
+.pause-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+.pause-actions button:first-child,
+.pause-actions button:last-child {
+  grid-column: span 2;
+}
+.score-name {
+  font-size: 14px;
+  color: #b4d3db;
+  margin: -9px 0 16px;
+}
+.results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 21px;
+}
+.results > div {
+  padding: 13px 18px;
+  background: #8cc4cb0e;
+}
+.results .numeric b {
+  font-size: 31px;
+}
+.results .label {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.results .label .ico {
+  color: var(--jade);
+}
+.results > div:nth-child(5) .ico {
+  color: #ff6477;
+}
+.results > div:nth-child(6) .ico {
+  color: #ffa74b;
+}
+#summary-chart {
+  display: block;
+  width: 100%;
+  height: 81px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.chart-holder {
+  position: relative;
+  margin: 9px 0 0;
+}
+.graph-metrics {
+  display: flex;
+  gap: 5px;
+}
+.graph-metrics button {
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid #c0eaff25;
+  background: #85dcff06;
+  color: #acc5cf;
+}
+.graph-metrics button[aria-pressed='true'] {
+  border-color: var(--plot);
+  color: var(--plot);
+  background: #89ead513;
+}
+.graph-metrics button:hover {
+  background: #d2fbff16;
+}
+#graph-tip {
+  pointer-events: none;
+  position: absolute;
+  top: 4px;
+  padding: 5px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+  font-size: 11px;
+  border: 1px solid #8baab65c;
+  border-radius: 8px;
+  background: #0e2638f7;
+  box-shadow: 0 5px 15px #0312234d;
+}
+#graph-tip b {
+  color: var(--plot);
+}
+#graph-tip span {
+  color: #dae4e6;
+}
+.review-label {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ends small {
+  font: 500 11px var(--font);
+  color: #b7cdd3;
+}
+@media (max-width: 530px) {
+  .graph-metrics {
+    gap: 4px;
+  }
+  .graph-metrics button {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+  .review-label > span {
+    font-size: 11px;
+  }
+  .ends small {
+    font-size: 10px;
+  }
+}
+.panel-report .ends {
+  margin-bottom: 17px;
+}
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 11px;
+}
+.marks > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #91acb6;
+  font-size: 13px;
+  font-weight: 500;
+}
+.marks .met {
+  color: var(--jade);
+}
+.marks .ico {
+  width: 15px;
+  height: 15px;
+}
+#time.long-time {
+  font-size: clamp(19px, 2.02vw, 35px);
+}
+@media (max-width: 650px) {
+  #overlay {
+    padding: 12px;
+  }
+  #dialog {
+    padding: 18px 17px;
+    border-radius: 19px;
+    max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .dialog-heading {
+    gap: 8px;
+    margin-bottom: 15px;
+  }
+  .dialog-symbol {
+    width: 32px;
+    height: 32px;
+  }
+  .dialog-symbol .ico {
+    width: 19px;
+    height: 19px;
+  }
+  .dialog-heading h2 {
+    font-size: 19px;
+  }
+  .map-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .chart-label,
+  .chart-label span {
+    font-size: 12px;
+  }
+  #bigmap {
+    height: 113px;
+    margin: 7px 0 10px;
+  }
+  #heightmap {
+    height: 36px;
+    margin-top: 3px;
+  }
+  .stage-row {
+    padding: 8px;
+    gap: 6px;
+    font-size: 12px;
+    min-height: 39px;
+  }
+  .stage-row span {
+    font-size: 11px;
+  }
+  .stages-select {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .stage-row + .stage-row {
+    margin: 0;
+  }
+  .all-ride {
+    grid-column: span 2;
+  }
+  .stage-row em {
+    font-size: 14px;
+    width: 17px;
+  }
+  .selection-info {
+    margin-top: 10px;
+    padding: 9px 10px;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .dialog-actions {
+    margin-top: 15px;
+    gap: 9px;
+  }
+  .dialog-actions button {
+    padding-inline: 12px;
+    flex: 1;
+    min-height: 43px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .results > div {
+    padding: 11px 7px;
+  }
+  .results .label {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .results .numeric {
+    gap: 3px;
+  }
+  .results .numeric b {
+    font-size: 24px;
+  }
+  .results .numeric span {
+    font-size: 11px;
+  }
+  .key-list > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 9px 0;
+  }
+  .key-list > div > span:last-child {
+    grid-column: span 2;
+    font-size: 12px;
+  }
+  .key-list .keys {
+    width: auto;
+  }
+  .tip,
+  .confirm-text,
+  .note {
+    font-size: 13px;
+  }
+  .marks {
+    gap: 7px 10px;
+  }
+  .marks > span {
+    font-size: 12px;
+  }
+  .pause-stats {
+    gap: 10px;
+  }
+  .pause-stats > div {
+    font-size: 16px;
+  }
+  .pause-stats b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px) {
+  .stage-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    font-size: 12px;
+    gap: 3px 8px;
+  }
+  .stage-row span {
+    grid-column: 2;
+    margin: 0;
+    font-size: 10px;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #overlay {
+    padding: 9px 18px;
+  }
+  #dialog {
+    padding: 15px 20px;
+  }
+  .dialog-heading {
+    margin-bottom: 12px;
+  }
+  .dialog-heading h2 {
+    font-size: 18px;
+  }
+  .dialog-symbol {
+    width: 30px;
+    height: 30px;
+  }
+  .dialog-actions {
+    margin-top: 12px;
+  }
+  .dialog-actions button {
+    min-height: 37px;
+  }
+  #bigmap {
+    height: 103px;
+    margin: 7px 0;
+  }
+  #heightmap {
+    height: 38px;
+  }
+  .map-layout {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 15px;
+  }
+  .stage-row {
+    min-height: 30px;
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .stage-row + .stage-row {
+    margin-top: 4px;
+  }
+  .selection-info {
+    padding: 7px 10px;
+    margin-top: 8px;
+    font-size: 12px;
+  }
+}

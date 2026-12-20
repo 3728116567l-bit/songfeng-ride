@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="theme-color" content="#102938" />
+    <title>松风骑行 · 云杉湖山道</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <main id="game" data-state="ready" data-camera="3">
+      <canvas id="road" aria-label="云杉湖山道骑行场景"></canvas>
+      <div id="shading"></div>
+      <div id="target" aria-hidden="true" hidden><i></i><span></span></div>
+      <header id="top">
+        <button
+          id="mapButton"
+          class="glass"
+          title="路线总览与分段体验（M）"
+          aria-label="打开路线总览与分段体验"
+        >
+          <canvas id="miniMap" aria-hidden="true"></canvas>
+          <span class="map-heading"
+            ><i data-icon="mountain"></i><b>云杉湖山道</b><span id="mapLength">2.40 km</span></span
+          >
+          <i data-icon="expand" class="map-expand"></i>
+        </button>
+        <section id="course" aria-label="完成进度">
+          <div class="stage-meta">
+            <div class="current-stage">
+              <span id="stage-number">01</span><span id="stage-total">/ 06</span
+              ><span id="stage-name">晨光林道</span>
+            </div>
+            <div class="completion"><span>完成进度</span><b id="percent">0%</b></div>
+          </div>
+          <div
+            id="progress-track"
+            role="progressbar"
+            aria-label="骑行完成进度"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          ></div>
+          <div id="remaining"><i data-icon="flag"></i><span id="end-distance">距终点 2.40 km</span></div>
+        </section>
+        
+      </header>
+      <aside id="coach" class="glass">
+        <div class="cue-title">
+          <i id="cue-icon" data-icon="speed"></i>
+          <h1 id="cue-title">林间热身</h1>
+        </div>
+        <div id="cue-text"></div>
+        <button id="start" class="primary">
+          <i data-icon="play"></i><span>开始骑行</span>
+        </button>
+        <div id="cue-status" hidden>
+          <div class="mini-track"><div id="cue-fill"></div></div>
+          <span id="cue-value"></span>
+        </div>
+      </aside>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="bottom">
+        <section id="speed" aria-label="骑行速度" data-metric="speed">
+          <canvas id="dial" width="540" height="490"></canvas>
+          <div class="speed-values">
+            <div class="speed-title"><i data-icon="speed"></i>速度</div>
+            <div class="digits"><b id="speed-value">0.0</b></div>
+            <span class="speed-unit">km/h</span>
+          </div>
+          <div id="grade"><i data-icon="slope"></i><span>坡度</span><b id="slope">+0.5%</b></div>
+        </section>
+        <section id="telemetry" aria-label="运动数据">
+          <div class="reading" data-metric="time">
+            <div class="label"><i data-icon="time"></i>骑行时间</div>
+            <div class="numeric"><b id="time">00:00</b></div>
+          </div>
+          <div class="reading" data-metric="distance">
+            <div class="label"><i data-icon="route"></i>骑行距离</div>
+            <div class="numeric"><b id="distance">0.00</b><span>km</span></div>
+          </div>
+          <div class="reading" data-metric="cadence">
+            <div class="label"><i data-icon="cadence"></i>踏频</div>
+            <div class="numeric"><b id="cadence">0</b><span>rpm</span></div>
+          </div>
+          <div class="reading" data-metric="heart">
+            <div class="label"><i data-icon="heart"></i>心率<small>模拟</small></div>
+            <div class="numeric"><b id="heart">74</b><span>bpm</span></div>
+          </div>
+          <div class="reading" data-metric="calories">
+            <div class="label"><i data-icon="fire"></i>估算热量</div>
+            <div class="numeric"><b id="calories">0.0</b><span>kcal</span></div>
+          </div>
+        </section>
+        
+      </div>
+      <div id="overlay" hidden>
+        <section
+          id="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dialog-title"
+          tabindex="-1"
+        ></section>
+      </div>
+      <div id="loader">
+        <i data-icon="mountain"></i>
+        <h2>松风骑行</h2>
+        <div class="load-track"></div>
+        <span id="loading-text">正在准备云杉湖山道…</span>
+      </div>
+    </main>
+    <noscript>请在浏览器中开启 JavaScript 后游玩。</noscript>
+    <script>
+      /*APP*/
+    </script>
+  </body>
+</html>

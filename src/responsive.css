@@ -1,0 +1,926 @@
+@media (max-width: 1230px) {
+  :root {
+    --edge: 20px;
+    --side: 237px;
+    --map-height: 137px;
+    --control: 71px;
+    --dial: 205px;
+    --r: 16px;
+  }
+  #actions {
+    gap: 7px;
+  }
+  #actions button {
+    height: 41px;
+    border-radius: 12px;
+    padding: 0 11px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  #actions button.round {
+    width: 41px;
+  }
+  #actions kbd {
+    display: none;
+  }
+  #course {
+    width: 31vw;
+    min-width: 282px;
+  }
+  #coach {
+    padding: 15px;
+  }
+  #cue-text {
+    font-size: 13px;
+  }
+  #cue-icon {
+    font-size: 15px;
+  }
+  #bottom {
+    gap: 14px;
+  }
+  #telemetry,
+  .pedal {
+    height: 87px;
+  }
+  .numeric b {
+    font-size: 32px;
+  }
+  .numeric span {
+    font-size: 13px;
+  }
+  .label {
+    gap: 5px;
+    font-size: 12px;
+  }
+  #pedals {
+    gap: 8px;
+  }
+}
+@media (max-width: 1000px), (max-height: 620px) {
+  :root {
+    --edge: 16px;
+    --side: 212px;
+    --map-height: 119px;
+    --control: 61px;
+    --dial: 177px;
+    --r: 14px;
+  }
+  #course {
+    min-width: 235px;
+    width: 30vw;
+  }
+  #stage-number {
+    font-size: 23px;
+  }
+  #stage-total,
+  #stage-name {
+    font-size: 15px;
+  }
+  #stage-total {
+    font-size: 13px;
+    margin-right: 1px;
+  }
+  .stage-meta {
+    margin-bottom: 7px;
+  }
+  .current-stage,
+  .completion {
+    gap: 5px;
+  }
+  .completion span {
+    font-size: 11px;
+  }
+  #percent {
+    font-size: 20px;
+  }
+  #remaining {
+    font-size: 12px;
+    margin-top: 7px;
+  }
+  #progress-track {
+    height: 5px;
+  }
+  #progress-head {
+    width: 10px;
+    height: 10px;
+  }
+  .map-heading {
+    left: 11px;
+    top: 10px;
+    gap: 5px;
+  }
+  .map-heading b {
+    font-size: 14px;
+  }
+  .map-heading span {
+    font-size: 13px;
+  }
+  .map-heading .ico {
+    width: 19px;
+    height: 19px;
+  }
+  .map-expand {
+    right: 8px;
+    top: 7px;
+    width: 25px;
+    height: 25px;
+  }
+  #actions button {
+    height: 37px;
+    font-size: 12px;
+    gap: 5px;
+    padding: 0 9px;
+  }
+  #actions button.round {
+    width: 37px;
+  }
+  #actions .ico {
+    width: 18px;
+    height: 18px;
+  }
+  #actions #view kbd,
+  #fullscreen {
+    display: none;
+  }
+  #coach {
+    top: calc(var(--edge) + var(--map-height) + 10px + env(safe-area-inset-top));
+    padding: 13px;
+  }
+  #cue-title {
+    font-size: 15px;
+  }
+  #cue-text {
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.64;
+  }
+  #cue-status {
+    margin-top: 7px;
+  }
+  #cue-value {
+    font-size: 11px;
+  }
+  #start {
+    min-height: 39px;
+    font-size: 14px;
+    margin-top: 10px;
+    border-radius: 10px;
+  }
+  #start kbd {
+    display: none;
+  }
+  #start .ico {
+    width: 17px;
+    height: 17px;
+  }
+  #bottom {
+    gap: 11px;
+  }
+  .label {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .numeric {
+    gap: 4px;
+  }
+  .numeric b {
+    font-size: 27px;
+  }
+  .numeric span {
+    font-size: 12px;
+  }
+  .label small {
+    font-size: 9px;
+  }
+  .reading {
+    gap: 5px;
+  }
+  #telemetry,
+  .pedal {
+    height: 75px;
+  }
+  .pedal .ico {
+    width: 26px;
+    height: 26px;
+  }
+  .pedal span {
+    font-size: 13px;
+  }
+  #grade {
+    font-size: 10px;
+    gap: 4px;
+  }
+  #grade b {
+    font-size: 13px;
+  }
+  #grade .ico {
+    width: 15px;
+    height: 15px;
+  }
+  .speed-title {
+    font-size: 11px;
+  }
+  #toast {
+    top: calc(var(--edge) + 78px);
+    font-size: 13px;
+    padding: 8px 11px;
+    max-width: 47vw;
+  }
+}
+@media (max-width: 840px) and (orientation: landscape) {
+  :root {
+    --side: 189px;
+    --control: 54px;
+    --dial: 151px;
+    --edge: 12px;
+    --map-height: 101px;
+  }
+  #course {
+    min-width: 210px;
+  }
+  .completion span {
+    display: none;
+  }
+  #actions button {
+    height: 34px;
+    padding: 0 7px;
+  }
+  #actions button.round {
+    width: 34px;
+  }
+  #view-name,
+  #actions kbd {
+    display: none;
+  }
+  #actions #view {
+    width: 34px;
+  }
+  #coach {
+    padding: 12px;
+  }
+  .map-heading span {
+    font-size: 12px;
+  }
+  #pedals {
+    gap: 6px;
+  }
+  #telemetry,
+  .pedal {
+    height: 66px;
+  }
+  #bottom {
+    gap: 8px;
+  }
+  .label {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .numeric {
+    gap: 3px;
+  }
+  .numeric b {
+    font-size: 23px;
+  }
+  .numeric span {
+    font-size: 11px;
+  }
+}
+@media (orientation: portrait), (max-aspect-ratio: 11/10) and (max-width: 800px) {
+  :root {
+    --edge: clamp(11px, 3.2vw, 23px);
+    --side: 46vw;
+    --map-height: clamp(93px, 24vw, 156px);
+    --dial: clamp(142px, 40vw, 225px);
+    --r: 14px;
+  }
+  #shading {
+    background: linear-gradient(
+      #05182a8c,
+      transparent 31%,
+      transparent 54%,
+      #07182628 63%,
+      #031420de 88%,
+      #03131ff5
+    );
+  }
+  #top {
+    display: grid;
+    grid-template-columns: var(--side) 1fr;
+    grid-template-rows: auto auto;
+    gap: 8px 11px;
+  }
+  #mapButton {
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  .map-heading {
+    left: 10px;
+    top: 8px;
+    gap: 5px;
+  }
+  .map-heading b {
+    font-size: clamp(12px, 3vw, 17px);
+  }
+  .map-heading .ico {
+    width: 18px;
+    height: 18px;
+  }
+  .map-heading span {
+    font-size: 12px;
+  }
+  .map-expand {
+    top: 6px;
+    right: 6px;
+    height: 24px;
+    width: 24px;
+  }
+  .map-expand .ico {
+    width: 14px;
+  }
+  #actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    gap: clamp(5px, 1.5vw, 10px);
+  }
+  #actions button,
+  #actions button.round,
+  #actions #view {
+    width: clamp(33px, 9vw, 46px);
+    height: clamp(33px, 9vw, 46px);
+    padding: 0;
+    border-radius: 11px;
+  }
+  #actions button .ico {
+    width: 19px;
+    height: 19px;
+  }
+  #actions kbd,
+  #actions #view-name,
+  #fullscreen {
+    display: none;
+  }
+  #course {
+    position: relative;
+    left: 0;
+    transform: none;
+    width: 100%;
+    min-width: 0;
+    grid-row: 2;
+    grid-column: 2;
+    margin-top: auto;
+  }
+  .stage-meta {
+    margin-bottom: 7px;
+  }
+  #stage-number {
+    font-size: clamp(19px, 5vw, 29px);
+  }
+  #stage-name {
+    font-size: clamp(13px, 3.3vw, 19px);
+    letter-spacing: 0;
+  }
+  #stage-total {
+    font-size: 12px;
+    margin-right: 3px;
+  }
+  #percent {
+    font-size: clamp(17px, 4.4vw, 24px);
+  }
+  .current-stage {
+    gap: 4px;
+  }
+  .completion span {
+    display: none;
+  }
+  #progress-track {
+    gap: 2px;
+    height: 5px;
+  }
+  #remaining {
+    font-size: 10px;
+    margin-top: 6px;
+    justify-content: flex-end;
+  }
+  #remaining .ico {
+    width: 12px;
+    height: 12px;
+  }
+  #coach {
+    width: auto;
+    top: calc(var(--edge) + var(--map-height) + 12px + env(safe-area-inset-top));
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 13px;
+  }
+  .cue-title {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 7px;
+  }
+  #cue-title {
+    font-size: clamp(14px, 3.7vw, 18px);
+  }
+  #cue-icon .ico {
+    width: 19px;
+    height: 19px;
+  }
+  #cue-text {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 5px;
+    font-size: clamp(12px, 3.13vw, 16px);
+    line-height: 1.6;
+  }
+  #start {
+    grid-column: 2;
+    grid-row: 1/3;
+    min-height: 42px;
+    padding: 0 12px;
+    white-space: nowrap;
+    min-width: 98px;
+    font-size: 14px;
+    gap: 4px;
+    margin: 0;
+  }
+  #start kbd {
+    display: none;
+  }
+  #cue-status {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 98px;
+    margin-top: 0;
+  }
+  #cue-value {
+    font-size: 11px;
+  }
+  #game:not([data-state='ready']) #cue-text {
+    grid-column: span 2;
+  }
+  #toast {
+    top: calc(var(--edge) + var(--map-height) + 125px + env(safe-area-inset-top));
+    max-width: 94vw;
+    font-size: 12px;
+    white-space: normal;
+    width: max-content;
+    padding: 7px 11px;
+  }
+  #bottom {
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: 1fr var(--dial) 1fr;
+    grid-template-rows: auto auto;
+    gap: 6px;
+  }
+  #speed {
+    grid-row: 1;
+    grid-column: 2;
+    margin: auto;
+  }
+  .digits {
+    font-size: calc(var(--dial) * 0.283);
+  }
+  .speed-title {
+    font-size: clamp(10px, 2.5vw, 14px);
+  }
+  #grade {
+    font-size: clamp(10px, 2.5vw, 14px);
+    bottom: 2%;
+  }
+  #grade b {
+    font-size: clamp(12px, 3vw, 17px);
+  }
+  #grade .ico {
+    width: 14px;
+    height: 14px;
+  }
+  #pedals {
+    display: contents;
+  }
+  .pedal {
+    pointer-events: auto;
+    align-self: end;
+    justify-self: center;
+    width: clamp(66px, 19vw, 110px);
+    height: clamp(70px, 19vw, 110px);
+    border-radius: 18px;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .pedal .ico {
+    height: 29px;
+    width: 29px;
+  }
+  .pedal span {
+    font-size: 14px;
+  }
+  #brake {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #accelerate {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  #telemetry {
+    grid-column: 1/-1;
+    grid-row: 2;
+    height: clamp(75px, 19vw, 115px);
+    grid-template-columns: 1.12fr 1.08fr 0.86fr 0.95fr 1.06fr;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .reading {
+    gap: 6px;
+  }
+  .reading + .reading::before {
+    height: 54%;
+  }
+  .numeric {
+    gap: 3px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    height: 3.08em;
+    font-size: clamp(12px, 3.13vw, 19px);
+  }
+  .numeric b {
+    font-size: clamp(21px, 5.82vw, 36px);
+    line-height: 1;
+  }
+  .numeric span {
+    font-size: clamp(10px, 2.52vw, 14px);
+    line-height: 1;
+  }
+  #time::after {
+    content: '分 / 秒';
+    display: block;
+    text-align: center;
+    font: 500 clamp(8px, 2vw, 11px) / 1.1 var(--font);
+    margin-top: 4px;
+    color: #b0c8d4;
+  }
+  #time.long-time {
+    font-size: clamp(14px, 3.7vw, 25px);
+  }
+  #time.long-time::after {
+    content: '时 / 分 / 秒';
+  }
+  .label {
+    font-size: clamp(10px, 2.5vw, 15px);
+    gap: 3px;
+  }
+  .label .ico {
+    width: 1.16em;
+    height: 1.16em;
+  }
+  .label small {
+    font-size: 9px;
+    margin-left: -1px;
+  }
+  .results .numeric {
+    flex-direction: row;
+    align-items: baseline;
+    height: auto;
+  }
+}
+@media (orientation: portrait) and (max-width: 415px) {
+  .map-heading span {
+    display: none;
+  }
+  #coach {
+    padding: 11px 12px;
+  }
+  #stage-total {
+    font-size: 11px;
+  }
+  .current-stage {
+    gap: 3px;
+  }
+}
+@media (orientation: portrait) and (max-width: 360px) {
+  #top {
+    column-gap: 7px;
+  }
+  :root {
+    --edge: 9px;
+    --side: 45vw;
+    --map-height: 89px;
+  }
+  .map-heading {
+    gap: 4px;
+    left: 7px;
+  }
+  .map-heading b {
+    font-size: 11px;
+  }
+  #actions {
+    gap: 4px;
+  }
+  #actions button,
+  #actions button.round,
+  #actions #view {
+    width: 30px;
+    height: 30px;
+  }
+  #stage-name {
+    font-size: 12px;
+  }
+  .label {
+    font-size: 9px;
+    gap: 2px;
+  }
+  #coach {
+    padding: 9px;
+    column-gap: 8px;
+  }
+  #start {
+    min-width: 84px;
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  #cue-text {
+    font-size: 11.5px;
+  }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  :root {
+    --map-height: 88px;
+    --dial: 134px;
+  }
+  #coach {
+    padding: 9px 11px;
+    top: calc(var(--edge) + var(--map-height) + 8px + env(safe-area-inset-top));
+  }
+  #cue-text {
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  #cue-title {
+    font-size: 13px;
+  }
+  #start {
+    min-height: 37px;
+  }
+  #telemetry {
+    height: 67px;
+  }
+  .pedal {
+    height: 61px;
+    width: 65px;
+    border-radius: 14px;
+    margin-bottom: 4px;
+    gap: 1px;
+  }
+  .pedal span {
+    font-size: 12px;
+  }
+  .pedal .ico {
+    width: 24px;
+    height: 24px;
+  }
+  #toast {
+    top: calc(var(--edge) + 187px + env(safe-area-inset-top));
+  }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  :root {
+    --edge: 11px;
+    --side: clamp(156px, 23vw, 207px);
+    --map-height: clamp(76px, 22vh, 102px);
+    --dial: clamp(103px, 30vh, 147px);
+    --control: clamp(48px, 6.9vw, 67px);
+    --r: 12px;
+  }
+  #actions button,
+  #actions button.round,
+  #actions #view {
+    padding: 0;
+    border-radius: 10px;
+    width: 33px;
+    height: 33px;
+  }
+  #actions {
+    gap: 6px;
+  }
+  #actions #view-name,
+  #actions kbd,
+  #start kbd {
+    display: none;
+  }
+  .map-heading {
+    left: 9px;
+    top: 7px;
+    gap: 5px;
+  }
+  .map-heading b {
+    font-size: 12px;
+  }
+  .map-heading .ico {
+    width: 16px;
+    height: 16px;
+  }
+  .map-heading span {
+    font-size: 11px;
+  }
+  .map-expand {
+    right: 6px;
+    top: 5px;
+    width: 20px;
+    height: 20px;
+  }
+  .map-expand .ico {
+    width: 12px;
+  }
+  #coach {
+    top: calc(var(--edge) + var(--map-height) + 6px + env(safe-area-inset-top));
+    padding: 9px 10px;
+  }
+  #cue-text {
+    font-size: 11px;
+    line-height: 1.51;
+    margin-top: 4px;
+  }
+  #cue-title {
+    font-size: 13px;
+  }
+  #cue-icon .ico {
+    width: 16px;
+    height: 16px;
+  }
+  .cue-title {
+    gap: 5px;
+  }
+  #cue-status {
+    margin-top: 5px;
+    min-height: 13px;
+  }
+  #cue-value {
+    font-size: 10px;
+  }
+  #start {
+    min-height: 32px;
+    font-size: 12px;
+    margin-top: 7px;
+    border-radius: 8px;
+  }
+  #start .ico {
+    width: 15px;
+    height: 15px;
+  }
+  #stage-number {
+    font-size: 19px;
+  }
+  #stage-name {
+    font-size: 14px;
+  }
+  #stage-total {
+    font-size: 12px;
+  }
+  #remaining {
+    margin-top: 6px;
+    font-size: 10px;
+  }
+  #remaining .ico {
+    height: 12px;
+    width: 12px;
+  }
+  .completion span {
+    display: none;
+  }
+  #course {
+    min-width: 182px;
+  }
+  #percent {
+    font-size: 17px;
+  }
+  #speed {
+    margin-left: 0;
+  }
+  #telemetry,
+  .pedal {
+    height: clamp(55px, 15.2vh, 67px);
+  }
+  #telemetry {
+    border-radius: 11px;
+  }
+  .reading {
+    gap: 4px;
+  }
+  .speed-title {
+    font-size: 9px;
+  }
+  .digits {
+    font-size: calc(var(--dial) * 0.27);
+    margin: 1px 0 2px;
+  }
+  #grade {
+    font-size: 9px;
+    bottom: 1%;
+  }
+  #grade b {
+    font-size: 11px;
+  }
+  .label {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .numeric b {
+    font-size: clamp(19px, 2.9vw, 25px);
+  }
+  .numeric span {
+    font-size: 10px;
+  }
+  .pedal {
+    gap: 2px;
+    border-radius: 12px;
+  }
+  .pedal span {
+    font-size: 12px;
+  }
+  .pedal .ico {
+    width: 22px;
+    height: 22px;
+  }
+  #toast {
+    top: calc(var(--edge) + 61px);
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 369px), (orientation: landscape) and (max-width: 670px) {
+  :root {
+    --edge: 8px;
+    --side: 151px;
+    --map-height: 68px;
+    --dial: 98px;
+    --control: 44px;
+  }
+  .map-heading span {
+    display: none;
+  }
+  #coach {
+    padding: 7px 8px;
+  }
+  #cue-text {
+    font-size: 10.5px;
+    line-height: 1.4;
+  }
+  #start {
+    min-height: 29px;
+    font-size: 12px;
+    margin-top: 5px;
+  }
+  #course {
+    min-width: 167px;
+  }
+  #actions {
+    gap: 4px;
+  }
+  #actions button,
+  #actions button.round,
+  #actions #view {
+    height: 29px;
+    width: 29px;
+  }
+  #actions .ico {
+    width: 16px;
+    height: 16px;
+  }
+  #bottom {
+    gap: 6px;
+  }
+  #telemetry,
+  .pedal {
+    height: 53px;
+  }
+  .label {
+    font-size: 9px;
+    gap: 2px;
+  }
+  .numeric b {
+    font-size: 18px;
+  }
+  .numeric span {
+    font-size: 9px;
+  }
+  .numeric {
+    gap: 2px;
+  }
+  #grade span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

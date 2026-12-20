@@ -1,0 +1,508 @@
+/* 松风骑行 · 原版界面更新 */
+#game #top {
+  display: block;
+  height: auto;
+  inset: auto var(--edge) auto var(--edge);
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  pointer-events: none;
+}
+#game #mapButton {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: auto;
+  display: flex;
+  width: var(--side);
+  height: var(--map-height);
+  border-color: rgba(223, 252, 246, 0.18);
+  box-shadow: 0 5px 16px #00172521;
+  pointer-events: auto;
+}
+#game #course {
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+}
+#game #progress-track {
+  height: 5px;
+}
+#game #stage-number,
+#game #stage-total,
+#game #percent {
+  font-style: normal;
+}
+#game #coach {
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  width: var(--side);
+  right: auto;
+  display: block;
+  border: 1px solid rgba(232, 255, 255, 0.18);
+  background: linear-gradient(116deg, rgba(5, 25, 33, 0.54), rgba(8, 28, 38, 0.38));
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  text-shadow: 0 1px 4px rgba(0, 12, 20, 0.74);
+  box-shadow: 0 5px 20px rgba(0, 16, 26, 0.08);
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 0.33s,
+    transform 0.33s,
+    visibility 0s;
+}
+#game #coach.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-5px);
+  pointer-events: none;
+  transition:
+    opacity 0.35s,
+    transform 0.35s,
+    visibility 0s 0.35s;
+}
+#game #cue-text {
+  color: #f7fbff;
+  line-height: 1.64;
+  letter-spacing: 0.005em;
+  text-wrap: pretty;
+}
+#game #cue-text strong {
+  color: #8dffe4;
+}
+#game #cue-value {
+  color: #f3fcff;
+}
+#game #cue-status .mini-track {
+  height: 3px;
+  background: #eafffe45;
+}
+#game #start {
+  text-shadow: none;
+}
+#game #toast {
+  background: rgba(6, 26, 35, 0.57);
+  color: white;
+  text-shadow: 0 1px 3px #0717227d;
+  border-color: rgba(216, 249, 252, 0.15);
+  box-shadow: none;
+}
+#game #actions,
+#game #pedals,
+#game #start kbd {
+  display: none !important;
+}
+#game #speed {
+  filter: none;
+  background: radial-gradient(ellipse 49% 56% at 50% 52%, #04151e91 15%, #051a2747 66%, transparent 93%);
+  text-shadow: 0 1px 5px #0418219c;
+  margin: 0 auto;
+}
+#game .speed-title {
+  font-size: clamp(12px, 0.95vw, 16px);
+  font-weight: 500;
+  color: #f2fbfb;
+  gap: 5px;
+}
+#game #speed .digits {
+  font-family: var(--display);
+  font-size: calc(var(--dial) * 0.247);
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  padding: 0;
+  margin: 3px 0 2px;
+}
+#game .speed-values {
+  margin-top: 2%;
+}
+#game .speed-unit {
+  font-size: clamp(12px, 1.05vw, 17px);
+  font-weight: 600;
+  color: #e1edf2;
+}
+#game #grade {
+  bottom: 3.7%;
+  font-size: clamp(11px, 0.88vw, 14px);
+  text-shadow: 0 1px 3px #041821b3;
+}
+#game #grade b {
+  font-size: 1.12em;
+}
+#game #telemetry {
+  background: linear-gradient(110deg, rgba(6, 24, 35, 0.65), rgba(7, 24, 35, 0.53));
+  border: 1px solid rgba(225, 247, 245, 0.16);
+  box-shadow: 0 6px 22px #01152119;
+  text-shadow: 0 1px 4px #02111d66;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#game #telemetry .label {
+  color: #edf4f6;
+}
+#game #telemetry .numeric span {
+  color: #cfdee4;
+}
+#game #telemetry .reading.active {
+  background: rgba(78, 241, 198, 0.07);
+}
+#game #telemetry .reading.active b {
+  color: #f8ffff;
+}
+#game #telemetry .reading.active .label {
+  color: #8df9dc;
+}
+#game #telemetry .reading.active::after {
+  content: none;
+}
+#game #telemetry [data-icon='heart'] {
+  animation: none;
+}
+#game #bottom {
+  max-width: 1180px;
+  width: calc(100% - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right));
+  margin: 0 auto;
+  gap: clamp(12px, 1.4vw, 24px);
+}
+#game #telemetry .reading + .reading::before {
+  height: 40%;
+  background: #ebf6f630;
+}
+@media (orientation: landscape) and (min-aspect-ratio: 11/10) {
+  #game {
+    --dial: clamp(138px, 12.1vw, 184px);
+  }
+  #game #bottom {
+    display: flex;
+    align-items: center;
+    bottom: calc(13px + env(safe-area-inset-bottom));
+  }
+  #game #telemetry {
+    height: clamp(78px, 6.55vw, 98px);
+  }
+  #game #telemetry .reading {
+    gap: 5px;
+  }
+  #game #telemetry .numeric b {
+    font-size: clamp(27px, 2.32vw, 36px);
+  }
+  #game #telemetry .numeric span {
+    font-size: clamp(12px, 1vw, 15px);
+  }
+  #game #telemetry .label {
+    font-size: clamp(12px, 1.03vw, 16px);
+  }
+  #game #course {
+    width: clamp(274px, 30vw, 464px);
+  }
+}
+@media (min-width: 1001px) and (min-height: 620px) and (orientation: landscape) {
+  #game {
+    --side: clamp(240px, 20.2vw, 310px);
+    --map-height: clamp(134px, 11.35vw, 176px);
+  }
+  #game #coach {
+    padding: clamp(14px, 1.2vw, 19px);
+  }
+  #game #cue-title {
+    font-size: clamp(16px, 1.22vw, 20px);
+  }
+  #game #cue-text {
+    margin-top: 7px;
+    font-size: clamp(13px, 1.02vw, 15px);
+  }
+  #game #cue-status {
+    margin-top: 9px;
+  }
+  #game #start {
+    min-height: 41px;
+    margin-top: 12px;
+  }
+}
+@media (orientation: landscape) and (max-width: 1000px), (orientation: landscape) and (max-height: 620px) {
+  #game {
+    --side: clamp(142px, 25.6vw, 228px);
+    --dial: clamp(103px, 14.2vw, 138px);
+    --map-height: clamp(83px, 14vw, 128px);
+  }
+  #game #course {
+    width: 31vw;
+    min-width: 185px;
+  }
+  #game #bottom {
+    gap: 10px;
+    bottom: calc(7px + env(safe-area-inset-bottom));
+  }
+  #game #telemetry {
+    height: clamp(60px, 8.5vw, 77px);
+  }
+  #game #telemetry .label {
+    font-size: clamp(10px, 1.38vw, 12px);
+    gap: 4px;
+  }
+  #game #telemetry .numeric b {
+    font-size: clamp(20px, 2.9vw, 28px);
+  }
+  #game #telemetry .numeric span {
+    font-size: clamp(10px, 1.2vw, 12px);
+  }
+  #game #grade {
+    font-size: 10px;
+  }
+  #game .speed-title,
+  #game .speed-unit {
+    font-size: 11px;
+  }
+  #game #coach {
+    padding: 11px;
+  }
+  #game #cue-text {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px), (orientation: landscape) and (max-width: 690px) {
+  #game {
+    --side: clamp(139px, 25.8vw, 202px);
+    --map-height: clamp(73px, 23.5vh, 105px);
+    --dial: clamp(92px, 25.3vh, 115px);
+  }
+  #game #coach {
+    padding: 8px 9px;
+  }
+  #game #cue-text {
+    font-size: clamp(10px, 1.42vw, 11.5px);
+    line-height: 1.43;
+  }
+  #game #course {
+    min-width: 0;
+    width: 34vw;
+    max-width: 280px;
+  }
+  #game #toast {
+    max-width: 38vw;
+    white-space: normal;
+    font-size: 10.5px;
+  }
+  #game #telemetry {
+    height: clamp(50px, 15.3vh, 66px);
+  }
+  #game #telemetry .label {
+    font-size: clamp(9px, 1.4vw, 11px);
+    gap: 3px;
+  }
+  #game #telemetry .numeric b {
+    font-size: clamp(18px, 2.7vw, 23px);
+  }
+  #game #telemetry .numeric {
+    gap: 3px;
+  }
+  #game #telemetry .numeric span {
+    font-size: 9px;
+  }
+  #game #grade,
+  #game .speed-title,
+  #game .speed-unit {
+    font-size: 9px;
+  }
+  #game #bottom {
+    bottom: calc(4px + env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  #game #speed .digits {
+    font-size: calc(var(--dial) * 0.235);
+    margin: 1px 0;
+  }
+}
+@media (orientation: portrait), (max-aspect-ratio: 11/10) {
+  #game {
+    --side: calc(
+      (100vw - 2 * var(--edge) - 10px - env(safe-area-inset-left) - env(safe-area-inset-right)) * 0.5
+    );
+    --map-height: clamp(100px, 27vw, 155px);
+    --dial: clamp(106px, 28vw, 151px);
+  }
+  #game #course {
+    position: absolute;
+    top: calc(var(--map-height) + 14px);
+    left: 50%;
+    margin: 0;
+    transform: translateX(-50%);
+    width: min(94%, 432px);
+    min-width: 0;
+  }
+  #game #remaining {
+    justify-content: center;
+  }
+  #game .stage-meta {
+    margin-bottom: 7px;
+  }
+  #game #mapButton {
+    height: var(--map-height);
+  }
+  #game #coach {
+    width: var(--side);
+    min-height: var(--map-height);
+    padding: clamp(8px, 2.35vw, 14px);
+    right: auto;
+  }
+  #game #cue-title {
+    font-size: clamp(12.5px, 3.4vw, 17px);
+  }
+  #game #cue-text {
+    font-size: clamp(10.5px, 2.86vw, 14px);
+    line-height: 1.36;
+    margin-top: 5px;
+  }
+  #game #cue-status {
+    margin-top: 5px;
+    min-height: 12px;
+    gap: 6px;
+  }
+  #game #cue-value {
+    font-size: clamp(9px, 2.35vw, 12px);
+  }
+  #game #start {
+    min-height: 30px;
+    min-width: 0;
+    padding: 0 5px;
+    font-size: 12px;
+    margin: 7px 0 0;
+    border-radius: 8px;
+  }
+  #game[data-state='ready'] #cue-text {
+    display: none;
+  }
+  #game[data-state='ready'] #coach {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+  }
+  #game #bottom {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    justify-items: center;
+    gap: 3px;
+  }
+  #game #speed {
+    grid-column: 1;
+    grid-row: 1;
+    flex: none;
+  }
+  #game #grade {
+    font-size: 10px;
+  }
+  #game .speed-title,
+  #game .speed-unit {
+    font-size: 10px;
+  }
+  #game #telemetry {
+    width: 100%;
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #game #toast {
+    top: calc(var(--edge) + var(--map-height) + 88px + env(safe-area-inset-top));
+    max-width: 89vw;
+  }
+}
+@media (max-width: 370px) and (orientation: portrait) {
+  #game {
+    --map-height: 105px;
+    --dial: 98px;
+  }
+  #game #cue-text {
+    font-size: 10.2px;
+  }
+  #game #coach {
+    padding: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #game #coach {
+    transition: none;
+  }
+}
+
+#game #bottom {
+  max-width: none;
+  width: auto;
+  display: grid;
+  grid-template-columns: var(--dial) minmax(0, 1fr) var(--dial);
+  align-items: end;
+  justify-items: center;
+  gap: clamp(12px, 1.6vw, 28px);
+}
+#game #bottom #speed {
+  grid-area: 1 / 1;
+  justify-self: start;
+  margin: 0 0 -4px -5px;
+}
+#game #bottom #telemetry {
+  grid-area: 1 / 2;
+  width: min(100%, 960px);
+  min-width: 0;
+  margin: 0;
+}
+#game #coach[data-result='success'] {
+  border-color: #7cfacfaa;
+  background: linear-gradient(115deg, #073d36b3, #06272778);
+}
+#game #coach[data-result='success'] #cue-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 1.4em;
+  height: 1.4em;
+  flex-shrink: 0;
+  color: #08352f;
+  background: #84f3cc;
+}
+#game #coach[data-result='success'] #cue-icon svg {
+  width: 1em;
+  height: 1em;
+}
+#game #coach[data-result='success'] #cue-value {
+  color: #b8ffe6;
+}
+#game #coach[data-result='success'] #cue-fill {
+  background: #84f3cc;
+}
+#game #coach[data-result='notice'] {
+  border-color: #ffdb9a90;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game #coach[data-result='success'] #cue-icon path {
+    stroke-dasharray: 28;
+    animation: checkmark 0.34s ease-out both;
+  }
+}
+@keyframes checkmark {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (max-width: 1020px) {
+  #game #bottom {
+    grid-template-columns: var(--dial) minmax(0, 1fr);
+    gap: 9px;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait), (max-width: 515px) {
+  #game #bottom {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 6px;
+  }
+  #game #bottom #telemetry {
+    grid-area: 2 / 1;
+  }
+}
