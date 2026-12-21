@@ -111,9 +111,9 @@ class Game {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-      else this.hud.toast('当前浏览器可用 F11 切换全屏', 'full');
+      else this.hud.toast('当前浏览器不支持全屏显示', 'full');
     } catch {
-      this.hud.toast('可按 F11 切换浏览器全屏', 'full');
+      this.hud.toast('暂时无法切换全屏', 'full');
     }
   }
   inputs() {
@@ -122,7 +122,7 @@ class Game {
     // Only the map, the progress header and the start control are clickable UI on the road.
     const surface = el('game'),
       course = el('course');
-    course.setAttribute('aria-label', '骑行进度，点按暂停');
+    course.setAttribute('aria-label', '骑行进度与暂停');
     course.addEventListener('click', () => {
       if (!this.panels.current && this.ride.mode === 'riding') this.pause();
     });
@@ -260,7 +260,8 @@ class Game {
       for (let i = 0; i < steps; i++) this.ride.tick(simulated / steps, input);
       if (this.ride.events.length) this.notifications();
       this.clock += simulated;
-      if (now - this.lastPaint >= 58 || this.refresh) {
+      if (now - this.lastPaint >= 58 || this.refresh || this.ride.atCrossing !== this.lastCrossing) {
+        this.lastCrossing = this.ride.atCrossing;
         this.hud.paint(this.ride);
         this.audio.update(this.ride);
         this.lastPaint = now;

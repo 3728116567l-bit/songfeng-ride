@@ -133,18 +133,18 @@
   font-size: 1.12em;
 }
 #game #telemetry {
-  background: linear-gradient(110deg, rgba(6, 24, 35, 0.65), rgba(7, 24, 35, 0.53));
+  background: linear-gradient(110deg, rgba(5, 21, 34, 0.38), rgba(6, 21, 34, 0.28));
   border: 1px solid rgba(225, 247, 245, 0.16);
   box-shadow: 0 6px 22px #01152119;
-  text-shadow: 0 1px 4px #02111d66;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  text-shadow: 0 1px 4px #02111ddd, 0 0 9px #03192191;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
 }
 #game #telemetry .label {
   color: #edf4f6;
 }
 #game #telemetry .numeric span {
-  color: #cfdee4;
+  color: #e8f3f8;
 }
 #game #telemetry .reading.active {
   background: rgba(78, 241, 198, 0.07);
@@ -448,6 +448,19 @@
   width: min(100%, 960px);
   min-width: 0;
   margin: 0;
+}
+#game #coach.crossing {
+  border-color: #ffda7d8a;
+}
+#game #coach.crossing #cue-icon,
+#game #coach.crossing #cue-text strong {
+  color: #ffe082;
+}
+#game #coach.crossing.over-limit #cue-text strong {
+  color: #ffba92;
+}
+#game #coach.crossing #cue-fill {
+  background: #ffcf62;
 }
 #game #coach[data-result='success'] {
   border-color: #7cfacfaa;

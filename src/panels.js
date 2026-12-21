@@ -23,37 +23,12 @@ const head = (title, symbol, canClose = true) =>
     ? '<button class="close" data-action="close" aria-label="关闭">' + icon('close') + '</button>'
     : '') +
   '</div>';
-const helpRows = [
-  ['↑', 'W', '加速', '轻点提速，长按持续加速。'],
-  ['↓', 'S', '减速', '轻点减速，长按可停车。停车后需重新起步。'],
-  ['← →', 'A D', '微调位置', '沿公路自动转向，左右键可在车道内微调。'],
-  ['V', '', '切换视角', '在车手后方和车把视角间切换。'],
-  ['空格', '', '开始或暂停', '骑行中按下空格，再按一次继续。'],
-  ['M', '', '路线总览', '查看地图、海拔和各个路段。'],
-  ['B', '', '音效', '打开或关闭骑行音效。'],
-  ['F', '', '全屏', '在浏览器中切换全屏。'],
-];
-
 function instructions(audio) {
   return (
-    head('操作说明', 'help') +
-    '<div class="tip">按住 W 或 ↑ 踩踏，松开后滑行减速。上坡自动换轻挡，下坡能滑得更远。想稳住速度，可交替轻踩和滑行。</div>' +
-    '<div class="key-list">' +
-    helpRows
-      .map(
-        ([key, alias, label, detail]) =>
-          '<div><span class="keys"><kbd>' +
-          key +
-          '</kbd>' +
-          (alias ? '<kbd>' + alias + '</kbd>' : '') +
-          '</span><strong>' +
-          label +
-          '</strong><span>' +
-          detail +
-          '</span></div>',
-      )
-      .join('') +
-    '</div><p class="note">触屏上滑后按住加速，下滑刹车，松手滑行，双击路面切换视角，点顶部进度暂停。心率为游戏模拟值，热量由模拟功率估算。</p>' +
+    head('骑行说明', 'help') +
+    '<div class="tip">踩踏时提速，放松双腿后自然滑行。上坡时保持节奏，过弯和会车时提前减速。</div>' +
+    '<p class="note">林间路口有行人过街。靠近斑马线前请把车速降到 15 km/h 以内，等行人通过再慢行。行人还在路上时，车辆会辅助刹停。</p>' +
+    '<p class="note">心率为游戏模拟值，热量由模拟功率估算。</p>' +
     '<div class="dialog-actions">' +
     button(
       'chime',
@@ -79,7 +54,7 @@ function pauseView(ride) {
     '<div class="pause-actions">' +
     button('close', '继续骑行', 'play', 'primary') +
     button('map', '路线总览', 'map') +
-    button('help', '操作说明', 'help') +
+    button('help', '骑行说明', 'help') +
     button('restart', '重新出发', 'restart') +
     '</div>'
   );

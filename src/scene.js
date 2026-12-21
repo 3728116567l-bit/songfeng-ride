@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { route, bend, clamp, mix, smooth, clearing, lake, randomSequence } from './route.js';
 import { maxSpeed } from './ride.js';
+import { createCrossing } from './crossing-scene.js';
 import { createLens } from './lens.js';
 import { materials } from './textures.js';
 import { buildChunk, disposeChunk, span } from './landscape.js';
@@ -58,6 +59,7 @@ export class Scene {
     this.world.background = new T.Color(0x9ed8ed);
     this.world.fog = new T.FogExp2(0x99c5e2, 0.012);
     this.mat = materials(images);
+    this.updateCrossing = createCrossing(this.world, this.mat.uniforms);
     this.world.add(this.mat.skyDome);
     this.camera = new T.PerspectiveCamera(50, 1, 0.055, 267);
     this.world.add(this.camera);
@@ -163,6 +165,7 @@ export class Scene {
     const first = view === 1;
     const { s, speed, offset, seconds, crank } = ride;
     this.chunks(s);
+    this.updateCrossing(ride);
     const cut = ride !== this.lastRide || view !== this.lastView || seconds < this.lastTime;
     if (cut) this.filtered = {};
     const step = cut ? 0 : clamp(seconds - this.lastTime, 0, 0.25);
@@ -180,9 +183,8 @@ export class Scene {
 
     const narrow = clamp((1.21 - this.aspect) * 1.72, 0, 1);
     const pace = this.still ? 0.33 : damp('pace', speed / maxSpeed, 0.42);
-    const pedal = this.still ? 0 : smooth(0, 60, ride.rpm);
-    const sway = Math.sin(crank - 0.27) * pedal;
-    const bob = Math.sin(crank * 2 - 0.35) * pedal;
+    const sway = this.still ? 0 : ride.sway;
+    const bob = this.still ? 0 : ride.bob;
     const bank = damp('bank', clamp(-bend(s) * speed * 0.51 - ride.lean * 0.095, -0.23, 0.23), 0.1);
     const here = route(s, offset);
     const behind = first ? -0.21 : 4.12 + 0.5 * pace + 0.59 * narrow;
@@ -191,11 +193,11 @@ export class Scene {
     const heading = route(s + (first ? 3.8 : 1.2)).angle;
     const pitch = Math.atan((route(s + 6).y - route(s - 3).y) / 9);
     const yaw = first ? heading + ride.lean * 0.022 : mix(p.angle, heading, 0.73) + 0.06 - narrow * 0.025;
-    this.camera.position.set(p.x, p.y + 0.003 * bob, p.z);
+    this.camera.position.set(p.x, p.y + 0.005 * bob, p.z);
     this.camera.rotation.set(
       damp('pitch', pitch * 0.88, 0.12) - (first ? 0.105 : 0.099 + narrow * 0.021),
       -damp('yaw', yaw, 0.06),
-      this.still ? 0 : bank * (first ? 0.19 : 0.065) + sway * (first ? 0.0016 : 0.0006),
+      this.still ? 0 : bank * (first ? 0.19 : 0.065) + sway * (first ? 0.0048 : 0.0014),
       'YXZ'
     );
     this.camera.fov = (first ? 65 : 54) + narrow * (first ? 12 : 10) + pace * (first ? 17 : 16);
@@ -209,7 +211,7 @@ export class Scene {
     this.player.root.visible = !first;
     if (!first) {
       place(this.player.root, s, offset, 0.008);
-      this.player.pose(crank, ride.distance, speed, bank, seconds, ride.rpm, ride.grade);
+      this.player.pose(crank, ride.distance, speed, bank, seconds, ride.rpm, ride.grade, sway);
     }
     this.rival.root.visible = Boolean(ride.rival);
     if (ride.rival) {
@@ -241,8 +243,8 @@ export class Scene {
       this.bar.userData.update(ride, damp('brake', ride.braking ? 1 : 0, 0.08));
       this.renderer.clearDepth();
       const scale = Math.tan((this.handsCamera.fov * Math.PI) / 360);
-      this.bar.position.set(0.0042 * sway, -scale * (0.041 + narrow * 0.1) - 0.002 * bob, 0);
-      this.bar.rotation.z = bank * 0.36 + 0.0036 * sway;
+      this.bar.position.set(0.0067 * sway, -scale * (0.041 + narrow * 0.1) - 0.003 * bob, 0);
+      this.bar.rotation.z = bank * 0.36 + 0.017 * sway;
       this.bar.rotation.y = damp('steer', bend(s) * 1.4 + ride.steer * 0.035, 0.13);
       this.handsCamera.position.y = 0.005;
       this.renderer.render(this.handsScene, this.handsCamera);

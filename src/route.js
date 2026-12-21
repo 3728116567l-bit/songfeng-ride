@@ -5,7 +5,7 @@ const stages = [
     start: 0,
     end: 300,
     icon: 'sprout',
-    detail: '在平缓林道里逐渐提速，找到巡航节奏。',
+    detail: '从林间起步，在 240 米处的斑马线前减速礼让行人。',
     color: '#69efc8',
   },
   {

@@ -11,6 +11,8 @@ import {
   randomSequence,
 } from './route.js';
 import { maxSpeed } from './ride.js';
+import { crossing, pedestrianPose, signs } from './crossing.js';
+import { signFace } from './street-signs.js';
 import { bushRects, treeRects } from './textures.js';
 import riderURL from '../assets/cyclist.webp';
 import rivalURL from '../assets/rival.webp';
@@ -108,6 +110,8 @@ export class CanvasScene {
     [this.rider, this.rival, this.bars, this.orange, this.blue] = items;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.grain = asphaltPattern(this.ctx);
+    this.signs = signs.map((sign) => ({ ...sign, face: signFace(sign.type) }));
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.scale = 1;
     this.vegetation = new Map();
     this.resize();
@@ -183,9 +187,12 @@ export class CanvasScene {
       draw(-4.05, 4.05, '#30445d');
       draw(-3.77, -3.64, '#d6e4e2');
       draw(3.64, 3.77, '#d6e4e2');
-      draw(-0.178, -0.069, '#ffcf4d');
-      if (!a.pass || s % 6 < 3.5) draw(0.069, 0.178, '#ffcf4d');
-      if ((s + 60) % 72 <= 6 && Math.floor((s + 60) % 72) % 2 === 1) {
+      const away = Math.abs(s - crossing.center);
+      if (away > 3) {
+        draw(-0.178, -0.069, '#ffcf4d');
+        if (!a.pass || s % 6 < 3.5) draw(0.069, 0.178, '#ffcf4d');
+      }
+      if (away > 12 && (s + 60) % 72 <= 6 && Math.floor((s + 60) % 72) % 2 === 1) {
         const m = this.project(s, 1.61);
         const a1 = this.project(s - 0.98, 0.78),
           a2 = this.project(s - 0.98, 2.44);
@@ -193,6 +200,57 @@ export class CanvasScene {
         segment(c, '#4bfae9', Math.max(1, 0.113 * m.scale), m, a2);
       }
     }
+  }
+  crosswalk() {
+    const mark = (from, to, left, right) => {
+      const a = this.project(to, left), b = this.project(to, right);
+      if (Math.max(a.depth, b.depth) < 0.23) return;
+      const c = this.project(from, right), d = this.project(from, left);
+      poly(this.ctx, '#edf2ef', a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y);
+    };
+    for (let i = -5; i <= 5; i++)
+      mark(crossing.stripeStart, crossing.stripeEnd, i * 0.68 - 0.215, i * 0.68 + 0.215);
+    mark(crossing.center - 4.26, crossing.center - 3.94, 0.23, 3.59);
+  }
+  crossingObjects(s, ride) {
+    const c = this.ctx;
+    for (const sign of this.signs) {
+      if (s !== Math.round(sign.s) || ride.s < sign.reveal) continue;
+      const p = this.project(sign.s, sign.side), k = p.scale;
+      if (p.depth < 0.4) continue;
+      c.fillStyle = '#a6b7bf';
+      c.fillRect(p.x - k * 0.055, p.y - (sign.base + sign.height - 0.14) * k, k * 0.11,
+        (sign.base + sign.height) * k);
+      c.drawImage(sign.face, p.x - sign.width * k / 2, p.y - (sign.base + sign.height) * k,
+        sign.width * k, sign.height * k);
+    }
+    if (s !== crossing.center || ride.s < crossing.center - 82) return;
+    const { side, stride, hip, legs } = pedestrianPose(ride.walk);
+    const p = this.project(s, side);
+    if (p.depth < 0.4) return;
+    c.save();
+    c.translate(p.x, p.y);
+    c.scale(p.scale, -p.scale);
+    c.lineCap = 'round';
+    const stroke = (x, y, u, v, width, color) => segment(c, color, width, {x, y}, {x: u, y: v});
+    ellipse(c, 0.12, 0, 0.46, 0.078, '#10213269');
+    for (const leg of legs) {
+      stroke(0, hip, leg.kneeX, leg.kneeY, 0.16, '#25364d');
+      stroke(leg.kneeX, leg.kneeY, leg.forward, leg.foot, 0.122, '#395270');
+      stroke(leg.forward - 0.026, leg.foot, leg.forward + 0.143, leg.foot - 0.024, 0.108, '#fff3d5');
+    }
+    c.translate(0, hip);
+    stroke(0, 0.052, 0.03, 0.42, 0.31, '#f05723');
+    ellipse(c, -0.147, 0.27, 0.114, 0.217, '#173249');
+    stroke(-0.224, 0.24, -0.114, 0.24, 0.025, '#ffb91b');
+    ellipse(c, 0.059, 0.70, 0.118, 0.151, '#d99360');
+    ellipse(c, 0.056, 0.807, 0.126, 0.086, '#ffbf25');
+    stroke(0, 0.78, 0.242, 0.78, 0.024, '#ffbf25');
+    const elbow = -stride * 0.13;
+    stroke(0.035, 0.42, elbow, 0.141, 0.135, '#c93a19');
+    stroke(elbow, 0.141, elbow * 2 + 0.084, -0.105, 0.105, '#d7401d');
+    ellipse(c, elbow * 2 + 0.09, -0.144, 0.05, 0.07, '#d99360');
+    c.restore();
   }
   roadTexture(strips, ride) {
     const c = this.ctx;
@@ -351,6 +409,7 @@ export class CanvasScene {
       w = this.w,
       h = this.h;
     const first = view === 1;
+    const sway = this.still ? 0 : ride.sway, bob = this.still ? 0 : ride.bob;
     const pace = ride.speed / maxSpeed;
     const behind = first ? -0.19 : 4.35 + pace * 0.45 + this.narrow * 0.8;
     this.cam = route(s - behind, first ? ride.offset : mix(ride.offset, 0.57, 0.72), first ? 1.41 : 1.5);
@@ -380,6 +439,8 @@ export class CanvasScene {
       strips.push(current);
     }
     this.roadTexture(strips, ride);
+    const inSight = s >= crossing.firstSight && s < crossing.exit + 8;
+    if (inSight && s >= crossing.center - 82) this.crosswalk();
     for (let z = far - 1; z >= near; z--) {
       this.flora(z);
       if (z % 4 === 0) {
@@ -387,6 +448,7 @@ export class CanvasScene {
         this.post(z, 1);
       }
       this.landmark(z);
+      if (inSight) this.crossingObjects(z, ride);
       for (const car of ride.cars) {
         if (Math.round(car.s) !== z) continue;
         const p = this.project(car.s, -1.85);
@@ -405,13 +467,13 @@ export class CanvasScene {
       const width = Math.min(w * (1.21 + 0.25 * this.narrow), h * 1.82),
         height = (width * 9) / 16;
       c.save();
-      c.translate(w / 2, h * (0.99 - 0.158 * this.narrow));
-      c.rotate(bank * 0.25);
-      c.drawImage(this.bars, -width * 0.5, -height - 0.002 * h * Math.sin(ride.crank * 2), width, height);
+      c.translate(w / 2 + h * 0.009 * sway, h * (0.99 - 0.158 * this.narrow));
+      c.rotate(bank * 0.25 - 0.017 * sway);
+      c.drawImage(this.bars, -width * 0.5, -height - 0.004 * h * bob, width, height);
       c.restore();
     } else {
       const p = this.project(s, ride.offset);
-      this.person(p, this.rider, ride.crank, p.scale * 1.88, bank);
+      this.person(p, this.rider, ride.crank, p.scale * 1.88, bank - 0.024 * sway);
     }
     for (const z of this.vegetation.keys()) if (z < near - 4 || z > far + 4) this.vegetation.delete(z);
   }

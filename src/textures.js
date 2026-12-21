@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { crossing } from './crossing.js';
 import { randomSequence, clamp } from './route.js';
 import panoramaURL from '../assets/alpine.webp';
 import spruceURL from '../assets/spruce.webp';
@@ -165,6 +166,7 @@ const vertex = `
 `;
 const road = `
   uniform vec2 uBike;
+  uniform float uWalker;
   void main() {
     float x=abs(vUV.x);
     float s=vUV.y;
@@ -187,7 +189,8 @@ const road = `
     col+=vec3(.19,.163,.105)*glint*light*(.7+variation);
     col-=vec3(.075,.056,.038)*smoothstep(3.47,4.14,x);
     float edge=softLine(x-3.68,.065);
-    float centre=softLine(x-.122,.052);
+    float nearCrossing=s-${crossing.center.toFixed(1)};
+    float centre=softLine(x-.122,.052)*smoothstep(2.6,2.7,abs(nearCrossing));
     float passing=smoothstep(604.,636.,s)*(1.-smoothstep(946.,985.,s));
     float dash=1.-smoothstep(3.6,3.7,mod(s,6.4));
     if(vUV.x>0.) centre*=mix(1.,dash,passing);
@@ -210,8 +213,19 @@ const road = `
       arrows=max(arrows,shape);
       halo+=exp(-abs(dy)*2.6)*(1.-smoothstep(.72,1.1,ax));
     }
-    col=mix(col,vec3(.24,1.,.915),arrows*.84);
-    col+=vec3(.06,.42,.38)*halo*(.85+.15*sin(uTime*2.5));
+    float guide=smoothstep(12.,14.,abs(nearCrossing));
+    col=mix(col,vec3(.24,1.,.915),arrows*.84*guide);
+    col+=vec3(.06,.42,.38)*halo*(.85+.15*sin(uTime*2.5))*guide;
+    // Paint directly into the asphalt so the stripes follow the grade,
+    // share the forest shade and cannot flicker against the road mesh.
+    if (abs(nearCrossing)<6.) {
+      float stripe=1.-smoothstep(.193,.230,abs(mod(vUV.x+.34,.68)-.34));
+      float bars=stripe*softLine(nearCrossing,${(crossing.stripeEnd - crossing.center).toFixed(1)})*step(x,3.6);
+      float stopLine=softLine(nearCrossing+4.1,.16)*softLine(vUV.x-1.91,1.68);
+      col=mix(col,white+(.5-grain.g)*.065,max(bars,stopLine)*paint*.985);
+      vec2 shade=vec2((vUV.x-uWalker-.2)*1.7,(nearCrossing+.06)*4.3);
+      col*=1.-.5*exp(-dot(shade,shade));
+    }
     if(abs(s-2400.)<1. && x<3.62) {
       float check=mod(floor((vUV.x+4.)*2.)+floor((s+1.)*2.),2.);
       col=mix(col,mix(vec3(.095,.15,.18),vec3(.96,.98,.97),check),.88);
@@ -342,6 +356,7 @@ export function materials(images) {
   const uniforms = {
     uSky: { value: uSky },
     uBike: { value: new T.Vector2() },
+    uWalker: { value: -4.64 },
     uNoise: { value: noiseMap() },
     uShade: { value: shade.map },
     uTime: { value: 0 },

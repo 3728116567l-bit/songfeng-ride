@@ -1,5 +1,6 @@
 import { clamp, clock, stages, twoDigits, distanceText } from './route.js';
 import { maxSpeed } from './ride.js';
+import { crossing } from './crossing.js';
 import { icon, applyIcons } from './icons.js';
 import { RouteMap } from './map.js';
 
@@ -10,10 +11,8 @@ const setText = (id, value) => {
 };
 
 // A hint belongs to a short stretch of road. Keep the road clear between events.
-function cueWindow(r, g) {
-  const s = r.s,
-    t = r.seconds,
-    a = r.stageTime;
+function cueWindow(r) {
+  const s = r.s, t = r.seconds;
   if (r.mode === 'ready') return true;
   if (r.mode !== 'riding') return false;
   if (r.speed === 0) return true;
@@ -23,7 +22,14 @@ function cueWindow(r, g) {
   const other = r.rival ? r.rival.s - s : Infinity;
   switch (r.stage) {
     case 0:
-      if (s >= 215) {
+      if (r.atCrossing) {
+        // The two signposts cue short reminders, then keep the crossing in
+        // view until both the pedestrian and the rear wheel are clear.
+        return s <= crossing.warning + 3 ||
+          (s >= crossing.secondSight && s <= crossing.limitSign + 3) ||
+          s >= crossing.startWalk - 20;
+      }
+      if (s >= 252) {
         key = 'approach';
         showFor = 4.7;
       } else if (!r.done.warm) {
@@ -36,7 +42,7 @@ function cueWindow(r, g) {
       const car = r.cars.find((c) => !c.passed);
       if (car) {
         const distance = car.s - s;
-        key = car.key + (distance < 42 && r.speed > car.limit + 0.05 ? '-near' : '');
+        key = car.key + (distance < 42 && Number(r.speed.toFixed(1)) >= car.limit ? '-near' : '');
         showFor = distance < 42 ? 3 : 5.4;
       } else if (s > 402 && s < 430) {
         key = 'nextbend';
@@ -155,6 +161,7 @@ class Hud {
   }
   reset(ride) {
     this.feedback = null;
+    this.successEffect?.cancel();
     this.shown = null;
     el('cue-title').setAttribute('aria-live', 'polite');
     this.ride = ride;
@@ -227,6 +234,20 @@ class Hud {
     const ok = event.type === 'success';
     const name = ride.currentCues.find(([key]) => key === event.key)?.[1] || '本段骑行';
     this.clearToast();
+    this.successEffect?.cancel();
+    if (ok && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const panel = el('coach');
+      const glow = '0 0 0 2px #a0ffe4cc, 0 0 22px #55ffbf94, inset 0 0 30px #63ffbf54';
+      this.successEffect = panel.animate([
+        { offset: 0, transform: 'translateX(0)' },
+        { offset: 0.12, transform: 'translateX(-4px)', boxShadow: glow },
+        { offset: 0.23, transform: 'translateX(4px)', boxShadow: 'none' },
+        { offset: 0.34, transform: 'translateX(-3px)' },
+        { offset: 0.45, transform: 'translateX(2px)', boxShadow: glow },
+        { offset: 0.58, transform: 'translateX(0)' },
+        { offset: 1, transform: 'translateX(0)', boxShadow: 'none' },
+      ], { duration: 820, easing: 'ease-out' });
+    }
     this.feedback = {
       ok,
       until: ride.seconds + (ok ? 2.8 : 2.45),
@@ -267,7 +288,10 @@ class Hud {
     setText('slope', (slope > 0 ? '+' : '') + slope.toFixed(1) + '%');
     if (this.feedback && ride.seconds >= this.feedback.until) this.feedback = null;
     const g = this.feedback?.message || ride.guide();
-    const show = !!this.feedback || cueWindow(ride, g);
+    const show = !!this.feedback || cueWindow(ride);
+    const crossingCue = !this.feedback && ride.atCrossing;
+    el('coach').classList.toggle('crossing', crossingCue);
+    el('coach').classList.toggle('over-limit', crossingCue && Number(ride.speed.toFixed(1)) > crossing.limit);
     const state = this.feedback ? (this.feedback.ok ? 'success' : 'notice') : '';
     if (el('coach').dataset.result !== state) el('coach').dataset.result = state;
     if (this.shown !== show) {

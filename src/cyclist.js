@@ -531,15 +531,15 @@ export function cyclist(sprite, other = false) {
   const saddle = vec([0, 1.042, 0.218]);
   const legs = sidePair.map((d) => createLeg(bike, d, color));
   const lamp = glow(bike, sprite, [0, 0.833, 0.345], 0xff2f11, 0.215, 0.89);
-  function pose(phase, distance, speed, lean, seconds, rpm = speed * 3.7, grade = 0) {
+  function pose(phase, distance, speed, lean, seconds, rpm = speed * 3.7, grade = 0, sway = null) {
     const effort = smooth(0, 65, rpm);
-    const sprint = smooth(25, 42, speed);
+    const sprint = smooth(25, 40, speed);
     const climb = smooth(2, 9, grade) * effort;
-    const swing = Math.sin(phase) * effort * (0.009 + 0.005 * climb + 0.004 * sprint);
+    const swing = (sway ?? Math.sin(phase) * effort) * (0.025 + 0.005 * climb + 0.004 * sprint);
     const hip = saddle.clone();
-    hip.x += swing * 0.55;
+    hip.x += swing * 0.21;
     hip.y += 0.003 * Math.sin(phase * 2) * effort;
-    body.rotation.set(-0.055 + climb * 0.055 - sprint * 0.13, 0, -swing * 1.85);
+    body.rotation.set(-0.055 + climb * 0.055 - sprint * 0.13, 0, -swing * 1.06);
     body.position.copy(hip).sub(saddle.clone().applyQuaternion(body.quaternion));
     body.updateMatrix();
     for (const arm of arms) {
@@ -547,7 +547,7 @@ export function cyclist(sprite, other = false) {
       const elbow = vec([arm.d * 0.56, -0.8, 1]);
       bendJoint(shoulder, arm.glove.position, arm.upper, arm.forearm, 0.28, 0.275, elbow);
     }
-    bike.rotation.z = lean + swing * (0.7 + climb * 0.42);
+    bike.rotation.z = lean + swing * (1.32 + climb * 0.32);
     for (const wheel of wheels) wheel.rotation.x = -distance / 0.346;
     for (const leg of legs) pedal(leg, phase, hip);
     lamp.material.opacity = 0.45 + 0.18 * Math.sin(seconds * 6.2);

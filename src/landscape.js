@@ -12,6 +12,7 @@ import {
   smooth,
   range,
 } from './route.js';
+import { crossing, signs } from './crossing.js';
 import { treeRects, bushRects } from './textures.js';
 
 export const span = 48;
@@ -117,6 +118,8 @@ function plant(surface, pos, angle, h, rect, color, isTree = false, tilt = 0, wi
   surface.row(i, 2);
 }
 function forest(surfaces, meadow, s, x, h, variant, rand) {
+  // Leave a sight line under the boughs for each roadside sign.
+  if (x > 0 && x < 12 && signs.some((sign) => s > sign.s - 18 && s < sign.s + 4)) x += 4.8;
   const p = terrain(s, x);
   p.y -= h * 0.052;
   shadeGround(meadow, s, x, h * 0.095);
@@ -263,6 +266,7 @@ export function buildChunk(start, mat, quality = 1) {
       if (dir < 0 && range(1290, 1420, 1530, 1650, s) > 0.55) continue;
       if (s < 77 && s > -5 && w < 13 && Math.abs(s - 30) < 28) continue;
       if (s > 2295 && s < 2425 && w < 11) continue;
+      if (w < 10 && Math.abs(s - crossing.center) < 6) continue;
       if (rand() < open * 0.74) continue;
       if (w < 8 && variant === 2) w += 1.55;
       const height = (14 + rand() * 19) * (1 - 0.26 * open);
@@ -285,6 +289,7 @@ export function buildChunk(start, mat, quality = 1) {
       const s = start + rand() * span;
       if (bridge(s) > 0.12) continue;
       const w = 4.41 + rand() ** 1.48 * 10;
+      if (w < 6 && Math.abs(s - crossing.center) < 3) continue;
       if (Math.sin(s * 0.53 + dir * w) + 0.48 * Math.cos(s * 0.21) < -0.6) continue;
       if (dir > 0 && lake(s) > 0.57 && w > 6.4) continue;
       const type =

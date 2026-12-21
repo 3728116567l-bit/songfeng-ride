@@ -1,4 +1,5 @@
 const paths = {
+  walk: '<circle cx="13.5" cy="3.8" r="1.9" fill="currentColor" stroke="none"/><path d="m5 12 4.2-4.3 4-.6 2.7 4.2 3.4 1.3M12.6 7.3l-2.3 6.1 4.6 3.3 1.1 4.7M10.3 13.4l-1.4 4.3-4 3.2"/>',
   mountain: '<path d="M2 19 9 5l4 7 3-5 6 12Z"/><path d="m6.6 10.2 2.7 2.1 2-1.8M11 19l3.7-8.2"/>',
   progress: '<path d="M4 21V4c6-5 9 4 16 0v10c-7 4-10-5-16 0"/><path d="m9 8 4 1"/>',
   map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/>',
