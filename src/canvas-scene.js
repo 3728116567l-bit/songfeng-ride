@@ -10,6 +10,7 @@ import {
   clearing,
   randomSequence,
 } from './route.js';
+import { maxSpeed } from './ride.js';
 import { bushRects, treeRects } from './textures.js';
 import riderURL from '../assets/cyclist.webp';
 import rivalURL from '../assets/rival.webp';
@@ -350,9 +351,11 @@ export class CanvasScene {
       w = this.w,
       h = this.h;
     const first = view === 1;
-    const behind = first ? -0.19 : 4.74 + this.narrow * 1.1;
-    this.cam = route(s - behind, first ? ride.offset : mix(ride.offset, 0.57, 0.72), first ? 1.52 : 1.66);
-    this.f = (h * 0.5) / Math.tan(((first ? 30 : 25 + this.narrow * 5) * Math.PI) / 180);
+    const pace = ride.speed / maxSpeed;
+    const behind = first ? -0.19 : 4.35 + pace * 0.45 + this.narrow * 0.8;
+    this.cam = route(s - behind, first ? ride.offset : mix(ride.offset, 0.57, 0.72), first ? 1.41 : 1.5);
+    const fov = (first ? 65 : 54) + this.narrow * 10 + pace * 16;
+    this.f = (h * 0.5) / Math.tan((fov * Math.PI) / 360);
     const a = route(s + 2).angle + (first ? 0 : 0.034);
     this.sin = Math.sin(a);
     this.cos = Math.cos(a);

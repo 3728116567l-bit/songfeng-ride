@@ -18,7 +18,7 @@ try {
     console.error(e.message);
   });
   p.on('console', (m) => {
-    if (m.type() === 'error') console.error(m.text().slice(0, 220));
+    if (m.type() === 'error') errors.push(m.text().slice(0, 400));
   });
   await p.addInitScript(() => {
     window.tones = 0;
@@ -47,7 +47,24 @@ try {
   await p.keyboard.press('Escape');
   await p.keyboard.press('v');
   await p.keyboard.press('Space');
-  await p.waitForSelector('#coach[data-result=success]', { timeout: 50000 });
+  await p.keyboard.down('w');
+  await p.waitForFunction(() => Number(document.querySelector('#speed-value').textContent) >= 21);
+  await p.keyboard.up('w');
+  const start = Date.now();
+  let pedalling = false;
+  while (!(await p.locator('#coach[data-result=success]').count()) && Date.now() - start < 40000) {
+    const speed = Number(await p.locator('#speed-value').textContent());
+    if (speed <= 21 && !pedalling) {
+      await p.keyboard.down('w');
+      pedalling = true;
+    } else if (speed >= 22.5 && pedalling) {
+      await p.keyboard.up('w');
+      pedalling = false;
+    }
+    await p.waitForTimeout(75);
+  }
+  await p.keyboard.up('w');
+  assert.equal(await p.locator('#coach[data-result=success]').count(), 1);
   console.log(await p.locator('#coach').innerText());
   assert.equal(await p.evaluate(() => window.tones), 1);
   assert.deepEqual(errors, []);

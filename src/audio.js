@@ -1,4 +1,5 @@
 import { clamp } from './route.js';
+import { maxSpeed } from './ride.js';
 
 class RideAudio {
   constructor() {
@@ -120,10 +121,10 @@ class RideAudio {
     if (!this.enabled) return;
     const t = this.ctx.currentTime;
     const moving = ride.mode === 'riding';
-    const fast = moving ? clamp(ride.speed / 40, 0, 1) : 0;
-    this.wind.level.gain.setTargetAtTime(fast * 0.71, t, 0.18);
-    this.wind.filter.frequency.setTargetAtTime(155 + fast * 598 + 34 * Math.sin(t * 0.95), t, 0.14);
-    this.tyres.level.gain.setTargetAtTime(fast * 0.052 * (1 + 0.19 * Math.sin(ride.crank * 2)), t, 0.08);
+    const fast = moving ? clamp(ride.speed / maxSpeed, 0, 1) : 0;
+    this.wind.level.gain.setTargetAtTime(Math.pow(fast, 0.8) * 0.72, t, 0.18);
+    this.wind.filter.frequency.setTargetAtTime(195 + fast * 690 + 34 * Math.sin(t * 0.95), t, 0.14);
+    this.tyres.level.gain.setTargetAtTime(fast * 0.052 * (1 + 0.12 * Math.sin(ride.distance * 1.8)), t, 0.08);
     this.tyres.source.playbackRate.setTargetAtTime(0.5 + fast, t, 0.15);
     const gap = ride.cars.length ? ride.cars[0].s - ride.s : 240;
     const near = moving ? Math.exp(-Math.abs(gap) / 7) : 0;

@@ -14,7 +14,7 @@ import {
   glow,
   vec,
 } from './shapes.js';
-import { clamp, route } from './route.js';
+import { smooth } from './route.js';
 
 const carbon = paint(0x182131, 38),
   black = paint(0x10151f, 11),
@@ -86,14 +86,23 @@ function jersey(color) {
       ],
       '#fbefa6'
     );
-    for (const x of [343, 453, 569, 680]) {
-      ctx.fillStyle = '#485267';
-      ctx.fillRect(x, 430, 3, 204);
+    // Three stitched jersey pockets with a reflective centre tab.
+    for (const x of [343, 456, 569]) {
+      const pocket = ctx.createLinearGradient(x, 412, x + 106, 412);
+      pocket.addColorStop(0, '#1a263d');
+      pocket.addColorStop(0.5, '#2b3d55');
+      pocket.addColorStop(1, '#19263d');
+      ctx.fillStyle = pocket;
+      ctx.fillRect(x, 416, 106, 164);
+      ctx.fillStyle = '#526075';
+      ctx.fillRect(x, 413, 106, 6);
+      ctx.fillStyle = '#ec6940';
+      ctx.fillRect(x, 579, 15, 6);
     }
-    ctx.fillStyle = '#364461';
-    ctx.fillRect(329, 425, 356, 6);
-    ctx.fillStyle = '#f4e3bf';
-    ctx.fillRect(486, 558, 52, 11);
+    ctx.fillStyle = '#ebecde';
+    ctx.fillRect(489, 512, 46, 12);
+    ctx.fillStyle = '#e86e43';
+    ctx.fillRect(260, 597, 500, 11);
     ctx.fillStyle = '#f6ffff';
     shape(
       [
@@ -135,7 +144,15 @@ function buildWheel(parent, z, detail) {
   const wheel = group(parent, [0, 0.346, z]);
   hoop(wheel, [0, 0, 0], 0.329, 0.017, rubber, 52);
   hoop(wheel, [0, 0, 0], 0.306, 0.014, carbon, 52);
-  for (const d of sidePair) hoop(wheel, [d * 0.012, 0, 0], 0.311, 0.0022, silver, 48);
+  for (const d of sidePair) {
+    hoop(wheel, [d * 0.012, 0, 0], 0.311, 0.0022, silver, 48);
+    hoop(wheel, [d * 0.015, 0, 0], 0.325, 0.0032, 0xbc9169, 52);
+    for (let i = 0; i < 3; i++) {
+      const a = i * tau / 3;
+      const edge = (angle) => [d * 0.014, Math.cos(angle) * 0.303, Math.sin(angle) * 0.303];
+      tube(wheel, [edge(a), edge(a + 0.08), edge(a + 0.16)], 0.0035, cloth, 5, 4);
+    }
+  }
   const count = detail ? 22 : 14;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * tau,
@@ -263,10 +280,10 @@ function upperBody(parent, color) {
   loft(
     body,
     [
-      [0, 1.002, 0.245, 0.117, 0.069],
-      [0, 1.046, 0.192, 0.147, 0.102],
-      [0, 1.096, 0.122, 0.142, 0.107],
-      [0, 1.15, 0.033, 0.139, 0.111],
+      [0, 1.018, 0.221, 0.123, 0.079],
+      [0, 1.06, 0.184, 0.15, 0.109],
+      [0, 1.112, 0.118, 0.145, 0.113],
+      [0, 1.163, 0.035, 0.14, 0.111],
       [0, 1.203, -0.045, 0.156, 0.119],
       [0, 1.257, -0.125, 0.178, 0.128],
       [0, 1.302, -0.192, 0.198, 0.116],
@@ -277,45 +294,23 @@ function upperBody(parent, color) {
     jersey(color),
     36
   );
-  ball(body, [0, 1.023, 0.225], [0.162, 0.112, 0.135], navy, 24);
+  loft(body, [
+    [0, 0.967, 0.221, 0.069, 0.071],
+    [0, 0.985, 0.226, 0.121, 0.105],
+    [0, 1.018, 0.226, 0.146, 0.117],
+    [0, 1.066, 0.222, 0.15, 0.112],
+    [0, 1.1, 0.211, 0.137, 0.101],
+    [0, 1.135, 0.19, 0.127, 0.081],
+  ], navy, 32);
   line(body, [0, 1.33, -0.228], [0, 1.394, -0.305], 0.079, navy, 0.064, 20);
   line(body, [0, 1.354, -0.254], [0, 1.447, -0.337], 0.063, skin, 0.069, 20);
   for (const d of sidePair) {
-    const shoulder = [d * 0.176, 1.284, -0.198],
-      elbow = [d * 0.273, 1.048, -0.302],
-      hand = [d * 0.21, 0.917, -0.526];
-    const upperEnd = [d * 0.241, 1.122, -0.27];
-    ball(body, shoulder, [0.078, 0.076, 0.082], fabric, 20);
-    loft(
-      body,
-      [
-        [d * 0.163, 1.318, -0.184, 0.062, 0.052],
-        [d * 0.183, 1.282, -0.2, 0.078, 0.076],
-        [d * 0.21, 1.215, -0.225, 0.067, 0.068],
-        [d * 0.236, 1.145, -0.26, 0.057, 0.057],
-        [...upperEnd, 0.053, 0.054],
-      ],
-      fabric
-    );
-    line(body, [d * 0.235, 1.151, -0.256], upperEnd, 0.059, navy, 0.055, 18);
-    line(body, [d * 0.233, 1.157, -0.254], [d * 0.236, 1.146, -0.259], 0.059, cloth, 0.059, 18);
-    line(body, upperEnd, elbow, 0.049, skin, 0.046, 18);
-    ball(body, elbow, [0.045, 0.047, 0.049], skin);
-    loft(
-      body,
-      [
-        [...elbow, 0.043, 0.042],
-        [d * 0.268, 1.026, -0.34, 0.049, 0.05],
-        [d * 0.246, 0.97, -0.429, 0.04, 0.039],
-        [d * 0.221, 0.935, -0.498, 0.03, 0.032],
-        [...hand, 0.029, 0.029],
-      ],
-      skin
-    );
-    line(body, [d * 0.225, 0.944, -0.479], hand, 0.035, black, 0.032, 14);
-    ball(body, hand, [0.04, 0.034, 0.06], navy);
-    ball(body, [d * 0.212, 0.913, -0.536], [0.036, 0.03, 0.057], cloth).rotation.x = 0.24;
-    ball(body, [d * 0.196, 0.901, -0.548], [0.028, 0.022, 0.039], rubber);
+    tube(body, [
+      [d * 0.078, 0.991, 0.314],
+      [d * 0.087, 1.038, 0.321],
+      [d * 0.105, 1.072, 0.301],
+      [d * 0.094, 1.094, 0.287],
+    ], 0.0023, seam);
     ball(body, [d * 0.094, 1.45, -0.357], [0.019, 0.033, 0.021], skin);
   }
 
@@ -337,23 +332,24 @@ function upperBody(parent, color) {
     line(body, [d * 0.102, 1.509, -0.419], [d * 0.101, 1.432, -0.348], 0.005, black);
   }
   const lid = group(body, [0, 1.554, -0.357]);
-  lid.rotation.x = 0.18;
+  lid.rotation.x = 0.11;
+  lid.scale.set(0.96, 0.96, 1.01);
   ball(lid, [0, -0.01, 0.009], [0.123, 0.097, 0.169], carbon, 30);
   ball(lid, [0, 0.008, 0.009], [0.128, 0.099, 0.174], ice, 32);
   // Curved vent strips follow the shell.
   for (const i of [-2, -1, 0, 1, 2]) {
-    const x = i * 0.043;
+    const x = i * 0.042;
     const contour = Math.sqrt(1 - (x / 0.128) ** 2);
     const points = [];
     for (let k = 0; k <= 14; k++) {
       const a = -1.15 + (k / 14) * (i === 0 ? 2.88 : 2.66);
       points.push([
-        x * (1 + Math.cos(a) * 0.06),
+        x * (1 + Math.cos(a) * 0.09 - Math.sin(a) * 0.12),
         0.009 + 0.094 * contour * Math.cos(a),
         0.01 + 0.168 * contour * Math.sin(a),
       ]);
     }
-    tube(lid, points, i === 0 ? 0.01 : 0.0115, carbon, 18);
+    tube(lid, points, i === 0 ? 0.007 : 0.009, carbon, 18);
   }
   ball(lid, [0, -0.027, 0.134], [0.087, 0.034, 0.041], carbon, 20);
   for (const d of sidePair) {
@@ -362,6 +358,46 @@ function upperBody(parent, color) {
   }
   box(lid, [0, -0.019, 0.175], [0.018, 0.011, 0.007], fabric);
   return bake(body);
+}
+
+function createArm(parent, d, color) {
+  const upper = group(parent);
+  const forearm = group(parent);
+  const glove = group(parent, [d * 0.211, 0.916, -0.531]);
+  const fabric = paint(color, 8);
+  const shoulder = vec([d * 0.18, 1.288, -0.194]);
+  ball(upper, [0, 0.052, 0], [0.073, 0.26, 0.073], fabric, 20);
+  loft(upper, [
+    [0, 0, 0, 0.07, 0.07],
+    [0, 0.16, 0, 0.072, 0.073],
+    [0, 0.34, 0, 0.066, 0.067],
+    [0, 0.48, 0, 0.059, 0.062],
+    [0, 0.67, 0, 0.055, 0.055],
+  ], fabric);
+  line(upper, [0, 0.57, 0], [0, 0.68, 0], 0.059, navy, 0.056, 20);
+  line(upper, [0, 0.54, 0], [0, 0.57, 0], 0.06, cloth, 0.059, 20);
+  loft(upper, [
+    [0, 0.66, 0, 0.053, 0.054],
+    [0, 0.77, 0, 0.051, 0.052],
+    [0, 0.94, 0, 0.042, 0.044],
+    [0, 1, 0, 0.041, 0.043],
+  ], skin);
+  ball(upper, [0, 1, 0], [0.042, 0.155, 0.044], skin);
+  loft(forearm, [
+    [0, 0, 0, 0.041, 0.043],
+    [0, 0.19, 0, 0.047, 0.049],
+    [0, 0.33, 0, 0.046, 0.046],
+    [0, 0.61, 0, 0.036, 0.037],
+    [0, 0.87, 0, 0.029, 0.03],
+    [0, 1, 0, 0.028, 0.029],
+  ], skin);
+  line(forearm, [0, 0.8, 0], [0, 0.99, 0], 0.034, black, 0.031, 18);
+  line(forearm, [0, 0.82, 0], [0, 0.84, 0], 0.0345, cloth, 0.0345, 18);
+  ball(glove, [0, 0, 0], [0.039, 0.036, 0.059], navy);
+  ball(glove, [d * 0.006, 0.013, 0], [0.034, 0.027, 0.052], cloth).rotation.x = 0.26;
+  ball(glove, [-d * 0.022, -0.015, -0.017], [0.019, 0.021, 0.037], rubber);
+  for (const part of [upper, forearm, glove]) bake(part);
+  return { d, upper, forearm, glove, shoulder };
 }
 
 function createLeg(parent, d, color) {
@@ -373,10 +409,10 @@ function createLeg(parent, d, color) {
   loft(
     thigh,
     [
-      [0, -0.04, 0, 0.077, 0.077],
-      [0, 0.015, 0, 0.096, 0.105],
-      [0, 0.18, 0, 0.095, 0.106],
-      [0, 0.39, 0, 0.085, 0.09],
+      [0, -0.11, 0, 0.047, 0.046],
+      [0, 0.015, 0, 0.076, 0.088],
+      [0, 0.18, 0, 0.081, 0.093],
+      [0, 0.39, 0, 0.078, 0.087],
       [0, 0.59, 0, 0.074, 0.081],
       [0, 0.72, 0, 0.069, 0.072],
     ],
@@ -398,8 +434,8 @@ function createLeg(parent, d, color) {
   tube(
     thigh,
     [
-      [d * 0.05, 0.09, -0.092],
-      [d * 0.052, 0.33, -0.078],
+      [d * 0.05, 0.09, -0.073],
+      [d * 0.052, 0.33, -0.068],
       [d * 0.043, 0.57, -0.069],
       [d * 0.042, 0.64, -0.06],
     ],
@@ -437,40 +473,51 @@ function createLeg(parent, d, color) {
   ball(foot, [0, 0.064, 0.059], [0.043, 0.045, 0.058], cloth);
   for (const z of [-0.067, -0.024]) line(foot, [-0.039, 0.076, z], [0.039, 0.076, z], 0.008, seam, 0.008, 8);
   ball(foot, [0, 0.046, 0.105], [0.032, 0.027, 0.013], navy);
+  line(foot, [-0.022, 0.053, 0.117], [0.022, 0.053, 0.117], 0.004, silver);
+  for (const z of [-0.057, -0.018]) ball(foot, [d * 0.04, 0.064, z], [0.009, 0.011, 0.013], carbon);
   line(foot, [d * -0.046, 0, 0], [d * 0.036, 0, 0], 0.017, carbon);
   line(crank, [d * 0.083, 0, 0], [d * 0.108, 0.171, 0], 0.017, carbon, 0.014);
-  line(crank, [d * 0.104, 0.171, 0], [d * 0.17, 0.171, 0], 0.009, metal);
+  line(crank, [d * 0.104, 0.171, 0], [d * 0.141, 0.171, 0], 0.009, metal);
   crank.position.set(0, 0.282, 0.095);
 
   for (const g of [thigh, shin, foot, crank]) bake(g);
   return { d, thigh, shin, foot, crank };
 }
 
-const up = new T.Vector3(0, 1, 0);
+// Keep the lateral axis stable as the ankle passes below the knee.
+const basis = new T.Matrix4();
 function pointLimb(segment, a, b) {
-  const v = b.clone().sub(a);
+  const axis = b.clone().sub(a);
   segment.position.copy(a);
-  segment.scale.y = v.length();
-  segment.quaternion.setFromUnitVectors(up, v.normalize());
+  segment.scale.y = axis.length();
+  axis.normalize();
+  const back = new T.Vector3(0, -axis.z, axis.y).normalize();
+  const right = new T.Vector3().crossVectors(axis, back);
+  segment.quaternion.setFromRotationMatrix(basis.makeBasis(right, axis, back));
 }
-function pedal(leg, phase, sway) {
+
+function bendJoint(from, to, upper, lower, reach, length, direction) {
+  const axis = to.clone().sub(from);
+  const span = axis.length();
+  axis.normalize();
+  const mid = (span * span + reach ** 2 - length ** 2) / (2 * span);
+  const height = Math.sqrt(Math.max(0, reach ** 2 - mid * mid));
+  direction.addScaledVector(axis, -axis.dot(direction)).normalize();
+  const joint = from.clone().addScaledVector(axis, mid).addScaledVector(direction, height);
+  pointLimb(upper, from, joint);
+  pointLimb(lower, joint, to);
+}
+
+function pedal(leg, phase, hip) {
   const { d, foot, thigh, shin, crank } = leg;
   const a = phase + (d < 0 ? Math.PI : 0);
   crank.rotation.x = -a;
-  foot.position.set(0.144 * d, 0.282 + 0.171 * Math.cos(a), 0.095 - 0.171 * Math.sin(a));
-  foot.rotation.x = 0.14 * Math.cos(a) + 0.04;
-  const ankle = vec([0.138 * d, foot.position.y + 0.086, foot.position.z + 0.065]);
-  const hip = vec([0.092 * d + sway, 1.042, 0.218]);
-  const axis = ankle.clone().sub(hip);
-  const span = axis.length();
-  axis.normalize();
-  const mid = (span * span + 0.45 ** 2 - 0.437 ** 2) / (2 * span);
-  const height = Math.sqrt(Math.max(0.0001, 0.45 ** 2 - mid * mid));
-  const forward = vec([d * 0.08, 0, -1]);
-  forward.addScaledVector(axis, -axis.dot(forward)).normalize();
-  const knee = hip.clone().addScaledVector(axis, mid).addScaledVector(forward, height);
-  pointLimb(thigh, hip, knee);
-  pointLimb(shin, knee, ankle);
+  foot.position.set(0.117 * d, 0.282 + 0.171 * Math.cos(a), 0.095 - 0.171 * Math.sin(a));
+  foot.rotation.x = 0.125 * Math.cos(a) + 0.04;
+  const ankle = vec([-0.006 * d, 0.086, 0.065]).applyQuaternion(foot.quaternion).add(foot.position);
+  const socket = hip.clone();
+  socket.x += 0.08 * d;
+  bendJoint(socket, ankle, thigh, shin, 0.45, 0.437, vec([d * 0.046, 0, -1]));
 }
 
 export function cyclist(sprite, other = false) {
@@ -480,174 +527,31 @@ export function cyclist(sprite, other = false) {
   const wheels = [buildWheel(bike, 0.505, !other), buildWheel(bike, -0.51, !other)];
   frame(bike, other ? 0xfdd42a : 0x10d5c2);
   const body = upperBody(bike, color);
+  const arms = sidePair.map((d) => createArm(bike, d, color));
+  const saddle = vec([0, 1.042, 0.218]);
   const legs = sidePair.map((d) => createLeg(bike, d, color));
   const lamp = glow(bike, sprite, [0, 0.833, 0.345], 0xff2f11, 0.215, 0.89);
-  function pose(phase, distance, speed, lean, seconds) {
-    const action = clamp(speed / 12, 0, 1);
-    const swing = Math.sin(phase) * 0.014 * action;
-    body.position.x = swing;
-    body.position.y = 0.005 * Math.sin(phase * 2) * action;
-    body.rotation.z = -swing * 0.32;
-    bike.rotation.z = lean + swing * 0.76;
+  function pose(phase, distance, speed, lean, seconds, rpm = speed * 3.7, grade = 0) {
+    const effort = smooth(0, 65, rpm);
+    const sprint = smooth(25, 42, speed);
+    const climb = smooth(2, 9, grade) * effort;
+    const swing = Math.sin(phase) * effort * (0.009 + 0.005 * climb + 0.004 * sprint);
+    const hip = saddle.clone();
+    hip.x += swing * 0.55;
+    hip.y += 0.003 * Math.sin(phase * 2) * effort;
+    body.rotation.set(-0.055 + climb * 0.055 - sprint * 0.13, 0, -swing * 1.85);
+    body.position.copy(hip).sub(saddle.clone().applyQuaternion(body.quaternion));
+    body.updateMatrix();
+    for (const arm of arms) {
+      const shoulder = arm.shoulder.clone().applyMatrix4(body.matrix);
+      const elbow = vec([arm.d * 0.56, -0.8, 1]);
+      bendJoint(shoulder, arm.glove.position, arm.upper, arm.forearm, 0.28, 0.275, elbow);
+    }
+    bike.rotation.z = lean + swing * (0.7 + climb * 0.42);
     for (const wheel of wheels) wheel.rotation.x = -distance / 0.346;
-    for (const leg of legs) pedal(leg, phase, swing * 0.5);
-    lamp.material.opacity = 0.64 + 0.27 * Math.sin(seconds * 6.2);
+    for (const leg of legs) pedal(leg, phase, hip);
+    lamp.material.opacity = 0.45 + 0.18 * Math.sin(seconds * 6.2);
   }
   pose(1.05, 0, 0, 0, 0);
   return { root, pose };
-}
-
-// A separate close camera keeps glove and handlebar proportions stable on narrow screens.
-export function cockpit() {
-  const g = new T.Group();
-  const tape = paint(0x202b3a, 12);
-  line(g, [-0.287, -0.112, -0.44], [0.287, -0.112, -0.44], 0.022, carbon, 0.022, 28);
-  for (const d of sidePair) {
-    const bend = [
-      [d * 0.158, -0.112, -0.44],
-      [d * 0.268, -0.112, -0.44],
-      [d * 0.301, -0.092, -0.481],
-      [d * 0.292, -0.055, -0.562],
-      [d * 0.297, -0.086, -0.597],
-      [d * 0.306, -0.153, -0.593],
-      [d * 0.311, -0.193, -0.548],
-      [d * 0.307, -0.192, -0.481],
-    ];
-    tube(g, bend, 0.022, tape, 42, 16);
-    for (let i = 0; i < 11; i++) {
-      const a = d * (0.145 + i * 0.011);
-      line(g, [a, -0.112, -0.44], [a + d * 0.0018, -0.112, -0.44], 0.0224, rubber, 0.0224, 20);
-    }
-    const hood = ball(g, [d * 0.292, -0.032, -0.566], [0.033, 0.075, 0.045], rubber, 22);
-    hood.rotation.x = -0.28;
-    ball(g, [d * 0.292, 0.018, -0.58], [0.03, 0.027, 0.033], tape);
-    tube(
-      g,
-      [
-        [d * 0.294, -0.067, -0.598],
-        [d * 0.301, -0.118, -0.626],
-        [d * 0.304, -0.174, -0.601],
-      ],
-      0.009,
-      metal,
-      14
-    );
-    tube(
-      g,
-      [
-        [d * 0.2, -0.124, -0.45],
-        [d * 0.092, -0.161, -0.464],
-        [d * 0.037, -0.224, -0.451],
-        [0, -0.266, -0.386],
-      ],
-      0.004,
-      black
-    );
-    // Bent forearms, open finger gloves and a reflective wrist stripe.
-    const wrist = [d * 0.343, -0.123, -0.396];
-    line(g, [d * 0.431, -0.256, -0.193], wrist, 0.072, skin, 0.043, 24);
-    line(g, [d * 0.423, -0.245, -0.218], [d * 0.382, -0.187, -0.311], 0.075, navy, 0.061, 24);
-    line(g, [d * 0.387, -0.192, -0.301], [d * 0.381, -0.184, -0.314], 0.063, main, 0.061, 24);
-    line(g, [d * 0.353, -0.138, -0.379], [d * 0.332, -0.108, -0.429], 0.049, carbon, 0.05, 24);
-    line(g, [d * 0.35, -0.134, -0.385], [d * 0.348, -0.131, -0.391], 0.05, metal, 0.05, 24);
-    const mitt = ball(g, [d * 0.327, -0.081, -0.477], [0.059, 0.048, 0.103], navy, 26);
-    mitt.rotation.x = 0.39;
-    mitt.rotation.y = -0.23 * d;
-    const panel = ball(g, [d * 0.335, -0.054, -0.483], [0.051, 0.025, 0.083], cloth, 24);
-    panel.rotation.x = 0.38;
-    panel.rotation.y = -0.23 * d;
-    for (let i = 0; i < 3; i++) {
-      const x = (0.342 - 0.012 * i) * d;
-      tube(
-        g,
-        [
-          [x, -0.042, -0.461],
-          [x - 0.017 * d, -0.027, -0.495],
-          [x - 0.011 * d, -0.026, -0.526],
-        ],
-        0.0022,
-        carbon,
-        8
-      );
-    }
-    ball(g, [d * 0.288, -0.082, -0.476], [0.025, 0.024, 0.06], black).rotation.x = -0.25;
-    ball(g, [d * 0.272, -0.083, -0.463], [0.017, 0.023, 0.034], skin);
-    for (let i = 0; i < 3; i++) {
-      const p = [d * (0.313 + i * 0.009), -0.055 - i * 0.014, -0.56 + i * 0.006];
-      ball(g, p, [0.026, 0.015, 0.029], i === 0 ? tape : rubber);
-    }
-  }
-  line(g, [0, -0.23, -0.264], [0, -0.112, -0.44], 0.031, carbon, 0.028, 20);
-  line(g, [-0.047, -0.112, -0.44], [0.047, -0.112, -0.44], 0.029, carbon, 0.029, 24);
-  for (const d of sidePair) {
-    line(g, [d * 0.038, -0.112, -0.44], [d * 0.046, -0.112, -0.44], 0.031, metal, 0.031, 24);
-    for (const y of [-0.09, -0.131]) ball(g, [d * 0.032, y, -0.423], [0.005, 0.005, 0.005], silver);
-  }
-  box(g, [0, -0.083, -0.493], [0.097, 0.026, 0.129], black).rotation.x = 0.59;
-  const screen = canvasMap(192, 256, () => {});
-  const ctx = screen.image.getContext('2d');
-  let last = -100;
-  g.userData.updateScreen = (ride) => {
-    const s = ride.s;
-    if (Math.abs(s - last) < 0.55) return;
-    last = s;
-    const p = route(s);
-    ctx.fillStyle = '#162e39';
-    ctx.fillRect(0, 0, 192, 256);
-    ctx.strokeStyle = '#2c5058';
-    ctx.lineWidth = 2;
-    for (let i = -1; i < 9; i++) {
-      const y = i * 38 + ((s * 2.5) % 38);
-      ctx.beginPath();
-      ctx.moveTo(i * 38, 0);
-      ctx.lineTo(i * 38 - 53, 256);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(192, y + 32);
-      ctx.stroke();
-    }
-    const pathAt = (ahead, side = 0) => {
-      const q = route(s + ahead, side);
-      const lateral = (q.x - p.x) * Math.cos(p.angle) + (q.z - p.z) * Math.sin(p.angle);
-      return [96 + Math.tanh(lateral * 0.1) * 74, 168 - ahead * 2.5];
-    };
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (let distance = -40; distance < 74; distance += 2) ctx.lineTo(...pathAt(distance));
-    ctx.strokeStyle = '#0e1c29';
-    ctx.lineWidth = 34;
-    ctx.stroke();
-    ctx.strokeStyle = '#50ebc0';
-    ctx.lineWidth = 13;
-    ctx.stroke();
-    const target = ride.target();
-    if (target && target.s - s < 63) {
-      ctx.fillStyle = target.icon === 'car' ? '#ffa559' : '#60cdff';
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(...pathAt(target.s - s, target.side), 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#fff';
-    ctx.strokeStyle = '#0f323e';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(96, 121);
-    ctx.lineTo(69, 188);
-    ctx.lineTo(96, 176);
-    ctx.lineTo(123, 188);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.fill();
-    screen.needsUpdate = true;
-  };
-  const display = new T.Mesh(new T.PlaneGeometry(0.081, 0.107), new T.MeshBasicMaterial({ map: screen }));
-  display.position.set(0, -0.0695, -0.4839);
-  display.rotation.x = -Math.PI / 2 + 0.59;
-  g.add(display);
-  return bake(g, false);
 }

@@ -6,12 +6,12 @@
 
 1. 登录有仓库访问权限的 GitHub 账号，进入仓库，点 **Code → Download ZIP**。
 2. 解压整个文件夹，双击 [dist/松风骑行.html](dist/松风骑行.html)，推荐使用 Chrome 或 Edge。游戏资源已内嵌，离线也能玩。
-3. 按空格开始。平路会自动恢复至约 22 km/h，随坡度变化。可以在地图中选择单独路段练习。
+3. 按住 W 或 ↑ 直接起步，松开后滑行减速直至停车。上坡减速更快，下坡滑得更远。可以在地图中选择单独路段练习。
 
 | 操作 | 按键 |
 | --- | --- |
 | 开始、暂停或继续 | 空格 |
-| 加速、减速 | ↑ ↓ 或 W S |
+| 踩踏加速、刹车 | ↑ ↓ 或 W S |
 | 左右移动 | ← → 或 A D |
 | 第一和第三视角 | V |
 | 路线与分段 | M |
@@ -19,7 +19,7 @@
 | 环境音开关 | B |
 | 全屏 | F |
 
-移动设备可上下滑动调速，双击切换视角。心率和热量为游戏模拟值。
+移动设备上滑后按住加速，下滑刹车，松手滑行，双击切换视角。心率和热量为游戏模拟值。
 
 ## 修改并同步
 
@@ -43,6 +43,6 @@ npm test
 | 提示音和环境音 | src/audio.js |
 | 输入、镜头和事件分发 | src/main.js、src/scene.js |
 | 地图、菜单与成绩 | src/map.js、src/panels.js、src/review.js |
-| 场景与美术资源 | src/landscape.js、src/cyclist.js、assets/ |
+| 场景与美术资源 | src/landscape.js、src/cyclist.js、src/cockpit.js、assets/ |
 
 三维渲染使用 Three.js，数字字体使用 Barlow Semi Condensed。打包网页包含对应许可。图像生成说明见 assets/图像素材.txt。

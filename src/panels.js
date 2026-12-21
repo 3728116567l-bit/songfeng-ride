@@ -37,7 +37,7 @@ const helpRows = [
 function instructions(audio) {
   return (
     head('操作说明', 'help') +
-    '<div class="tip">平路会逐渐回到约 22 km/h 的巡航速度。上坡自动换轻挡，下坡会加速。会车或入弯前的减速会保持到通过为止。</div>' +
+    '<div class="tip">按住 W 或 ↑ 踩踏，松开后滑行减速。上坡自动换轻挡，下坡能滑得更远。想稳住速度，可交替轻踩和滑行。</div>' +
     '<div class="key-list">' +
     helpRows
       .map(
@@ -53,7 +53,7 @@ function instructions(audio) {
           '</span></div>',
       )
       .join('') +
-    '</div><p class="note">触屏可上下滑动调整速度，双击路面切换视角，点顶部进度暂停。心率为游戏模拟值，热量由模拟功率估算。</p>' +
+    '</div><p class="note">触屏上滑后按住加速，下滑刹车，松手滑行，双击路面切换视角，点顶部进度暂停。心率为游戏模拟值，热量由模拟功率估算。</p>' +
     '<div class="dialog-actions">' +
     button(
       'chime',

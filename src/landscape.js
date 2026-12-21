@@ -15,9 +15,9 @@ import {
 import { treeRects, bushRects } from './textures.js';
 
 export const span = 48;
-const offsets = [4.02, 4.35, 4.9, 5.6, 6.5, 7.6, 9, 10.8, 13, 16, 20, 26, 33, 43, 56];
+const offsets = [4.02, 4.35, 4.9, 5.45, 6, 6.6, 7.2, 7.9, 8.6, 9.3, 10, 10.8, 12, 13, 16, 20, 26, 33, 43, 56];
 const rockTemplate = new T.IcosahedronGeometry(1, 1).attributes.position;
-const dLight = new T.Vector3(-0.63, 0.86, 0.37).normalize();
+const dLight = new T.Vector3(-0.63, 0.86, -0.39).normalize();
 const hash = (x, y, z) => Math.sin(x * 7.973 + y * 13.11 + z * 67.17);
 class Surface {
   constructor() {
@@ -48,10 +48,23 @@ class Surface {
   }
 }
 
+// Bake soft ground contact into the verge instead of adding a shadow draw per tree.
+function shadeGround(meadow, s, x, radius) {
+  const { uv, tint } = meadow.geometry.attributes;
+  const row = (s - uv.getY(0)) / 0.75;
+  const first = Math.max(0, Math.floor(row - radius / 0.75)) * offsets.length;
+  const end = Math.min(uv.count, Math.ceil(row + radius / 0.75) * offsets.length);
+  for (let i = first; i < end; i++) {
+    const distance2 = (uv.getX(i) - x) ** 2 + (uv.getY(i) - s) ** 2;
+    const shade = 1 - 0.61 * (1 - smooth(0, radius ** 2, distance2));
+    tint.setX(i, Math.min(tint.getX(i), shade));
+  }
+}
+
 function strip(parent, mat, start, side, kind) {
   const surface = new Surface();
   const cross = kind === 'road' ? [-4.18, 0, 4.18] : kind === 'water' ? [4.13, 9, 24, 50, 92, 170] : offsets;
-  const step = kind === 'road' ? 0.75 : kind === 'water' ? 4 : 1.5;
+  const step = kind === 'water' ? 4 : 0.75;
   const count = span / step;
   for (let i = 0; i <= count; i++) {
     const s = start + i * step;
@@ -69,7 +82,7 @@ function strip(parent, mat, start, side, kind) {
           pos.z = straight.z;
         }
       }
-      const shade = 1 + 0.3 * Math.sin(s * 0.17 + x * 1.07);
+      const shade = 1 - 0.08 * Math.sin(s * 0.17 + x * 1.07);
       surface.vertex(pos.x, pos.y, pos.z, x, s, shade, clear, bridge(s));
       if (i < count && j < cross.length - 1) surface.row(i * cross.length + j, cross.length);
     }
@@ -82,6 +95,7 @@ function strip(parent, mat, start, side, kind) {
     shade.renderOrder = 2;
     parent.add(shade);
   }
+  return m;
 }
 
 function plant(surface, pos, angle, h, rect, color, isTree = false, tilt = 0, widthScale = 1) {
@@ -102,12 +116,13 @@ function plant(surface, pos, angle, h, rect, color, isTree = false, tilt = 0, wi
   surface.vertex(pos.x + dx + tilt, pos.y + h, pos.z + dz, u2, v2, r, g, b);
   surface.row(i, 2);
 }
-function forest(surfaces, s, x, h, variant, rand) {
+function forest(surfaces, meadow, s, x, h, variant, rand) {
   const p = terrain(s, x);
-  p.y -= 0.12;
+  p.y -= h * 0.052;
+  shadeGround(meadow, s, x, h * 0.095);
   const angle = p.angle + Math.sign(x) * (0.27 + rand() * 0.57) + 0.08 * Math.sin(s);
   const warm = rand();
-  const light = 0.87 + rand() * 0.42;
+  const light = 0.8 + rand() * 0.37;
   const color = [light * (0.78 + 0.28 * warm), light * (1.04 - 0.05 * warm), light * (1.19 - 0.22 * warm)];
   const tilt = (rand() - 0.5) * h * 0.085;
   const wide = 0.8 + rand() * 0.28;
@@ -153,7 +168,7 @@ function boulder(batch, p, size, rand) {
 function wildflowers(surface, s, x, type, h, rand) {
   const p = terrain(s, x);
   p.y -= 0.02;
-  const sun = rand() * 0.58 + 0.64;
+  const sun = rand() * 0.48 + 0.57;
   const shade = rand() * 0.3;
   const tint = [sun * (0.94 - shade), sun * 0.94, sun * (0.71 + shade)];
   const a = p.angle + Math.sign(x) * rand() * 0.72;
@@ -163,10 +178,10 @@ function wildflowers(surface, s, x, type, h, rand) {
 
 function grass(surface, s, x, rand) {
   const p = terrain(s, x);
-  const h = 0.08 + 0.32 * rand() ** 1.7;
+  const h = 0.065 + 0.22 * rand() ** 1.7;
   const sun = clamp(0.66 + 0.24 * Math.sin(s * 0.4 + x * 0.67) + 0.29 * rand(), 0.25, 1);
   const color = rand();
-  const w = 0.018 + rand() * 0.022;
+  const w = 0.009 + rand() * 0.016;
   for (let i = -1; i <= 1; i++) {
     const dx = rand() * 0.14 - 0.07,
       dz = rand() * 0.12 - 0.06;
@@ -188,6 +203,36 @@ function grass(surface, s, x, rand) {
   }
 }
 
+// Bake scattered needles and leaves into one road-space mesh per strip.
+function roadLitter(surface, start) {
+  const rand = randomSequence((start + 387) * 3191);
+  for (let i = 0; i < 48; i++) {
+    const s = start + rand() * span;
+    if (bridge(s) > 0.05 || s > 2380) continue;
+    const side = rand() < 0.5 ? -1 : 1;
+    const x = side * (3.99 - 3.66 * rand() ** 3);
+    const count = 2 + Math.floor(rand() * 9);
+    for (let j = 0; j < count; j++) {
+      const u = clamp(x + (rand() - 0.5) * 0.94, -4.1, 4.1);
+      const v = s + (rand() - 0.5) * 1.42;
+      const angle = rand() * Math.PI;
+      const length = 0.028 + rand() * 0.062;
+      const width = length * (rand() < 0.63 ? 0.072 : 0.32);
+      const hue = rand();
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const index = surface.xyz.length / 3;
+      for (const [along, across] of [[-length, 0], [0, width], [0, -width], [length, 0]]) {
+        const a = u + dx * along - dy * across;
+        const b = v + dy * along + dx * across;
+        const p = route(b, a, 0.005);
+        const value = across < 0 ? 0.7 : 1;
+        surface.vertex(p.x, p.y, p.z, a, b, (0.43 + hue * 0.46) * value, (0.26 + hue * 0.32) * value, 0.13);
+      }
+      surface.row(index, 2);
+    }
+  }
+}
+
 export function buildChunk(start, mat, quality = 1) {
   const parent = new T.Group();
   const rand = randomSequence((start + 240) * 79341 + 737);
@@ -196,16 +241,20 @@ export function buildChunk(start, mat, quality = 1) {
     plants: new Surface(),
     detail: new Surface(),
     rock: new Surface(),
+    litter: new Surface(),
   };
   strip(parent, mat, start, 1, 'road');
+  roadLitter(surfaces.litter, start);
+  const verges = {};
   for (const dir of [-1, 1]) {
-    strip(parent, mat, start, dir, 'meadow');
+    const meadow = strip(parent, mat, start, dir, 'meadow');
+    verges[dir] = meadow;
     if (
       (dir > 0 && ((start > 432 && start < 1104) || (start > 1550 && start < 2360))) ||
       (dir < 0 && start >= 1776 && start < 2240)
     )
       strip(parent, mat, start, dir, 'water');
-    for (let i = 0; i < 135; i++) {
+    for (let i = 0; i < 109; i++) {
       const s = start + rand() * span;
       let w = 5.6 + Math.pow(rand(), 1.15) * 41;
       const variant = Math.floor(rand() * 3);
@@ -216,8 +265,8 @@ export function buildChunk(start, mat, quality = 1) {
       if (s > 2295 && s < 2425 && w < 11) continue;
       if (rand() < open * 0.74) continue;
       if (w < 8 && variant === 2) w += 1.55;
-      const height = (12 + rand() * 17) * (1 - 0.26 * open);
-      forest(surfaces, s, dir * w, height, variant, rand);
+      const height = (14 + rand() * 19) * (1 - 0.26 * open);
+      forest(surfaces, meadow, s, dir * w, height, variant, rand);
     }
     for (let i = 0; i < 41; i++) {
       const s = start + rand() * span;
@@ -228,13 +277,15 @@ export function buildChunk(start, mat, quality = 1) {
         (0.32 + rand() ** 2 * 2.55) * (1 + range(920, 1000, 1400, 1480, s))
       );
       const p = terrain(s, dir * w);
-      p.y -= size * 0.23;
+      p.y -= size * 0.32;
+      shadeGround(meadow, s, dir * w, 1.65 * size);
       boulder(surfaces.rock, p, size, rand);
     }
-    for (let i = 0; i < 465 * quality; i++) {
+    for (let i = 0; i < 335 * quality; i++) {
       const s = start + rand() * span;
       if (bridge(s) > 0.12) continue;
-      const w = 4.41 + rand() ** 1.65 * 10;
+      const w = 4.41 + rand() ** 1.48 * 10;
+      if (Math.sin(s * 0.53 + dir * w) + 0.48 * Math.cos(s * 0.21) < -0.6) continue;
       if (dir > 0 && lake(s) > 0.57 && w > 6.4) continue;
       const type =
         rand() < 0.46
@@ -248,7 +299,7 @@ export function buildChunk(start, mat, quality = 1) {
             : rand() < 0.45
               ? 1
               : 3;
-      const h = Math.min((w - 3.9) * 0.57, 0.32 + rand() ** 2 * (type === 3 ? 1.45 : 0.68));
+      const h = Math.min((w - 3.9) * 0.55, 0.26 + rand() ** 2 * (type === 3 ? 1.2 : 0.54));
       wildflowers(surfaces.plants, s, dir * w, type, h, rand);
     }
     for (let i = 0; i < 1570 * quality; i++) {
@@ -272,7 +323,9 @@ export function buildChunk(start, mat, quality = 1) {
     [56, 7.1, 21, 0],
     [72, -6.8, 17, 0],
   ];
-  for (const [s, x, h, k] of curated) if (s >= start && s < start + span) forest(surfaces, s, x, h, k, rand);
+  for (const [s, x, h, k] of curated) {
+    if (s >= start && s < start + span) forest(surfaces, verges[Math.sign(x)], s, x, h, k, rand);
+  }
   for (const [name, surface] of Object.entries(surfaces)) surface.build(mat[name], parent);
   return parent;
 }

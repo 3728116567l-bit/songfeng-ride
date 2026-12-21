@@ -1,5 +1,6 @@
 import { length, stages, stageAt, gradient, clamp, mix, smooth, distanceText, clock } from './route.js';
 
+export const maxSpeed = 45;
 const encounters = [
   { start: 300, distance: 128, speed: 31, limit: 18, name: '橙色旅行车', key: 'carA' },
   { start: 444, distance: 142, speed: 37, limit: 16, name: '蓝色小巴', key: 'carB' },
@@ -28,7 +29,8 @@ class Ride {
     this.seconds = 0;
     this.stageTime = 0;
     this.speed = 0;
-    this.drive = 0;
+    this.braking = false;
+    this.impulse = 0;
     this.rpm = 0;
     this.bpm = 74;
     this.kcal = 0;
@@ -96,11 +98,6 @@ class Ride {
   }
   start() {
     if (this.mode === 'ready') {
-      this.drive = 22;
-      this.speed = 0;
-      this.autoAt = 0;
-      this.brakeUntil = 0;
-      this.parked = false;
       this.grade = gradient(this.s);
       if (this.stage === 4) {
         this.bpm = 151;
@@ -111,59 +108,45 @@ class Ride {
   }
   pause() {
     if (this.mode === 'riding') this.mode = 'paused';
+    this.impulse = 0;
   }
+  // Brief taps between frames and wheel steps work like short key holds.
   adjust(amount) {
-    if (this.mode !== 'riding' || !amount) return;
-    if (this.parked && amount < 0) return;
-    if (amount > 0 && this.parked) this.drive = 17;
-    this.drive = clamp(this.drive + amount, 0, 40);
-    if (this.drive < 0.08) this.drive = 0;
-    this.parked = this.drive === 0;
-    if (amount < 0) {
-      this.brakeUntil = this.seconds + 0.84;
-    } else {
-      this.brakeUntil = 0;
-    }
-    this.autoAt = this.seconds + (this.drive < 22 ? 5.2 : 7.5);
-    if (this.drive > 22 && this.s >= 590 && this.s < 1000 && !this.done.pass) this.autoAt = this.seconds + 17;
-    if (this.drive > 22 && this.s >= 2100) this.autoAt = this.seconds + 42;
+    if (this.mode !== 'riding') return;
+    this.impulse = clamp(amount * 0.16, -0.32, 0.32);
   }
   pedal(dt, input) {
-    if (input.drive) this.adjust(input.drive * dt * 7.3);
-    const grade = (this.grade = gradient(this.s));
-    const meeting = this.s >= 212 && this.s < 610 && this.done.carB === undefined;
-    const bendAhead = this.s >= 1600 && this.s < 1860 && !this.done.turn;
-    const held = this.drive < 22 && (meeting || bendAhead);
-    if (!this.parked && !input.drive && this.seconds > this.autoAt) {
-      // A deliberate slowdown persists around traffic. Once clear, return to a normal effort.
-      const target = held ? Math.max(this.drive, meeting ? 13.5 : 10) : 22;
-      const recovery = 1 - Math.exp(-dt / 2.6);
-      this.drive += clamp((target - this.drive) * recovery, -1.18 * dt, 1.65 * dt);
-      if (Math.abs(target - this.drive) < 0.012) this.drive = target;
-    }
-    const effort = this.drive,
-      up = Math.max(0, grade),
-      down = Math.max(0, -grade);
-    // The same effort is slower up a hill and is helped by gravity downhill.
-    const incline = Math.min(effort * 0.56, up * (0.85 + 0.025 * Math.max(0, 22 - effort)));
-    const glide = down * 1.18 * smooth(0, 10, effort);
-    const target = this.parked ? 0 : clamp(effort + glide - incline, 0, 40);
-    const braking = input.drive < 0 || this.seconds < this.brakeUntil || this.parked;
-    const loss = braking ? 8.4 : 3.65;
-    const limit = 4.55 - 0.036 * this.speed + 0.075 * down;
-    const response = braking ? 2.18 : 1.12;
-    this.speed = clamp(
-      this.speed + clamp((target - this.speed) * (1 - Math.exp(-dt * response)), -loss * dt, limit * dt),
-      0,
-      40,
-    );
-    if (this.speed < 0.04 && this.parked) this.speed = 0;
-    const moving = clamp(this.speed / Math.max(5, target), 0, 1);
-    const idealCadence = clamp(effort * 3.24 + up * 1.05 - down * 0.4, 0, 134) * Math.sqrt(moving);
-    this.rpm = mix(this.rpm, idealCadence, 1 - Math.exp(-dt * 2.85));
-    if (this.speed === 0 && this.parked && this.rpm < 1) this.rpm = 0;
+    const drive = input.drive || Math.sign(this.impulse);
+    this.impulse = input.drive ? 0 : drive * Math.max(0, Math.abs(this.impulse) - dt);
+    const effort = clamp(drive, 0, 1);
+    this.braking = drive < 0;
+    this.grade = gradient(this.s);
+    const up = Math.max(this.grade, 0);
+    const down = Math.max(-this.grade, 0);
+
+    // Rates are km/h per second. Gravity can soften rolling resistance but
+    // even on the steepest descent a freewheeling rider always slows down.
+    const rolling = 1 / (1 + 0.19 * down);
+    const air = 0.0012 * this.speed ** 2;
+    const resistance = rolling + air + 0.285 * up;
+    const thrust = effort * (6.6 - 0.065 * this.speed + 0.055 * down);
+    const acceleration = thrust - resistance - (this.braking ? 5.9 : 0);
+    this.speed = clamp(this.speed + acceleration * dt, 0, maxSpeed);
+
+    // A freewheel decouples crank motion from the rotating wheels.
+    const gear = 47 + 1.15 * this.speed + 0.33 * up - 0.35 * down;
+    const cadence = effort * gear * smooth(0, 9, this.speed);
+    this.rpm = mix(this.rpm, cadence, 1 - Math.exp(-dt * (effort ? 4.5 : 6)));
+    if (!this.speed || this.rpm < 0.1) this.rpm = 0;
     this.crank = (this.crank + (this.rpm / 60) * dt * Math.PI * 2) % (2 * Math.PI);
-    return moving;
+
+    const demand = effort * (51 + this.speed * 1.27 + up * 1.75 - down * 2.3);
+    const pulse =
+      74 + clamp(demand, 0, 112) + Math.sin(this.seconds * 0.81) * 1.35 + Math.sin(this.seconds * 0.27) * 1.15;
+    this.bpm = mix(this.bpm, pulse, 1 - Math.exp(-dt / (pulse > this.bpm ? 10 : 13)));
+    // Estimated mechanical power in W, using an effective 52 kg load for the game.
+    const power = 52 * (thrust / 3.6) * (this.speed / 3.6);
+    this.kcal += (power / 980 + 0.012 * smooth(0, 5, this.speed)) * dt;
   }
   fire(key, success, label) {
     if (this.done[key] !== undefined) return;
@@ -177,24 +160,18 @@ class Ride {
   }
   tick(dt, input = {}) {
     if (this.mode !== 'riding') return;
-    const moving = this.pedal(dt, input),
-      grade = this.grade;
-    // Starting in a downhill section at high effort must not count as recovery while speed builds.
-    const demand = this.drive * 2.35 + Math.max(grade, 0) * 3.08 + Math.min(grade, 0) * 1.2;
-    const exertion = clamp(demand, 0, 112) * smooth(0, 4, this.drive);
-    const pulse = 74 + exertion + Math.sin(this.seconds * 0.81) * 1.35 + Math.sin(this.seconds * 0.27) * 1.15;
-    this.bpm = mix(this.bpm, pulse, 1 - Math.exp(-dt / (pulse > this.bpm ? 10 : 13)));
-    const power =
-      Math.max(0, 0.0115 * this.drive ** 3 + 1.78 * this.drive + Math.max(0, grade) * this.speed * 1.64) *
-      moving;
-    this.kcal += (power / 980 + 0.012 * moving) * dt;
+    // Starting a practice section should not let oncoming cars pass before the first stroke.
+    if (!this.seconds && !this.speed && !(input.drive > 0 || this.impulse > 0)) return;
+    const previousSpeed = this.speed;
+    this.pedal(dt, input);
     this.seconds += dt;
     this.stageTime += dt;
     this.maxSpeed = Math.max(this.maxSpeed, this.speed);
     this.cadenceIntegral += this.rpm * dt;
     this.heartIntegral += this.bpm * dt;
     const previous = this.s;
-    this.s = Math.min(this.to, this.s + (this.speed / 3.6) * dt);
+    const metresPerSecond = (previousSpeed + this.speed) / 2 / 3.6;
+    this.s = Math.min(this.to, this.s + metresPerSecond * dt);
     if (this.seconds >= this.nextSample && this.s < this.to) {
       this.record();
       this.nextSample++;
@@ -296,9 +273,9 @@ class Ride {
       if (car) return [0, car.limit];
       if (this.s < 444) return [0, 16];
     }
-    if (this.stage === 2 && !this.done.pass) return [26, 40];
+    if (this.stage === 2 && !this.done.pass) return [26, maxSpeed];
     if (this.stage === 4 && this.s >= 1650 && !this.done.turn) return [6, 22];
-    if (this.stage === 5 && this.s >= 2140 && this.s < 2180) return [28, 40];
+    if (this.stage === 5 && this.s >= 2140 && this.s < 2180) return [28, maxSpeed];
     return [0, 0];
   }
   guide() {
@@ -325,8 +302,8 @@ class Ride {
         1 - ahead / (stages[this.stage].end - stages[this.stage].start),
         true,
       );
-    if (this.speed === 0 && this.drive === 0 && this.mode === 'riding')
-      return msg('speed', '停下歇一会儿', '重新踩踏，沿公路继续前进。', 'speed');
+    if (this.speed === 0 && this.mode === 'riding')
+      return msg('speed', this.distance ? '继续骑行' : '准备起步', '按住 **W** 或 **↑** 踩踏，松开滑行。触屏上滑后按住。', 'speed');
     switch (this.stage) {
       case 0:
         if (ahead <= 85)
@@ -342,7 +319,7 @@ class Ride {
         return msg(
           'speed',
           '林间热身',
-          '沿青色箭头骑行，以 **20–24 km/h** 巡航 **6 秒**。',
+          '按住 **W** 或 **↑** 加速，松开滑行。以 **20–24 km/h** 巡航 **6 秒**。',
           'speed',
           held('warm', 6),
           progress('warm', 6),

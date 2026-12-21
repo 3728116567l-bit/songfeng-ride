@@ -20,112 +20,9 @@ const keys = {
 };
 const buttons = { plus: 'accelerate', minus: 'brake' };
 
-function tuneScene(scene) {
-  if (!scene || scene.roadTuned) return;
-  scene.roadTuned = true;
-  const webgl = !!scene.renderer && !!scene.world;
-  // Limit supersampling on high-density screens, leaving the original materials and geometry intact.
-  const w = scene.canvas.clientWidth || innerWidth,
-    h = scene.canvas.clientHeight || innerHeight;
-  const nativePixels = w * h * Math.min(devicePixelRatio || 1, 1.5) ** 2;
-  if (webgl) {
-    scene.scale = Math.min(1, Math.sqrt(1950000 / Math.min(3100000, nativePixels)));
-    scene.resize();
-  }
-  if (!webgl) return;
-  const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let state = {},
-    lastRide = null,
-    lastView = 0,
-    step = 0,
-    phase = 0,
-    roll = 0,
-    view = 3,
-    track = 0;
-  const filter = (key, x, tau) => {
-    const prev = state[key];
-    return (state[key] = prev === undefined ? x : prev + (x - prev) * -Math.expm1(-step / tau));
-  };
-  const draw = scene.renderer.render.bind(scene.renderer);
-  const focus = scene.render.bind(scene);
-  scene.renderer.render = function (world, cam) {
-    if (world === scene.world && cam === scene.camera) {
-      const first = view === 1,
-        r = cam.rotation;
-      const sway = still ? 0 : roll,
-        tilt = first ? 0.08 : 0.108 + clamp((1.21 - scene.aspect) * 1.72, 0, 1) * 0.026;
-      const pitch = (r.x + tilt - 0.0015 * track * Math.sin(phase * 2)) * (first ? 0.83 : 0.87) - tilt;
-      r.set(
-        filter('pitch', pitch, 0.13),
-        filter('yaw', r.y, 0.064),
-        filter('bank', r.z * 0.84, 0.15) + sway * (first ? 0.0016 : 0.00055),
-        'YXZ',
-      );
-      cam.position.y -= 0.007 * track * Math.sin(phase * 2);
-      if (!still) cam.position.y += 0.0026 * track * Math.sin(2 * phase - 0.35);
-      cam.fov = filter('lens', cam.fov, 0.32);
-      cam.updateProjectionMatrix();
-    } else if (world === scene.handsScene && scene.bar) {
-      scene.bar.position.x = still ? 0 : 0.0042 * roll;
-      scene.bar.rotation.z =
-        filter('bar', scene.bar.rotation.z - 0.008 * track * Math.sin(phase), 0.105) +
-        (still ? 0 : 0.0036 * roll);
-      scene.bar.position.y +=
-        0.003 * track * Math.sin(2 * phase) - (still ? 0 : 0.0017 * track * Math.sin(phase * 2 - 0.28));
-    }
-    return draw(world, cam);
-  };
-  const pose = scene.player.pose.bind(scene.player);
-  scene.player.pose = function (phase, distance, speed, bank, sec) {
-    pose(phase, distance, speed, filter('bike', bank, 0.087), sec);
-  };
-  // Stream the next 48-metre strip before it reaches the moving camera.
-  const updateChunks = scene.chunks.bind(scene);
-  let pending = false,
-    lastS = 0;
-  scene.chunks = function (s) {
-    lastS = s;
-    const index = Math.floor(s / 48),
-      offset = s - index * 48;
-    const prefetched = scene.lastBlock === index + 1 && offset >= 22;
-    if (!prefetched && scene.lastBlock !== index) updateChunks(s);
-    if (!pending && offset >= 26 && index < 50 && scene.lastBlock === index) {
-      pending = true;
-      const warm = () => {
-        pending = false;
-        if (lastS - index * 48 < 22 || Math.floor(lastS / 48) !== index || scene.lastBlock !== index) return;
-        updateChunks((index + 1) * 48 + 0.001);
-      };
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 780 });
-      else setTimeout(warm, 14);
-    }
-  };
-  let when = 0;
-  scene.render = function (ride, which, t) {
-    const instant = lastRide !== ride || lastView !== which || ride.seconds < when;
-    if (instant) state = {};
-    step = instant ? 1 / 60 : clamp(ride.seconds - when, 0, 0.09);
-    lastRide = ride;
-    lastView = view = which;
-    when = ride.seconds;
-    phase = ride.crank;
-    track = clamp(ride.speed / 16, 0, 1);
-    roll = track * (0.86 * Math.sin(phase - 0.27) + 0.14 * Math.sin(phase * 2 - 0.56));
-    if (scene.reduceShadows && scene.renderer.shadowMap) {
-      scene.renderer.shadowMap.autoUpdate = false;
-      if (instant || ride.seconds - (scene.shadowTime || 0) >= 0.03) {
-        scene.renderer.shadowMap.needsUpdate = true;
-        scene.shadowTime = ride.seconds;
-      }
-    }
-    focus(ride, which, t);
-  };
-}
-
 class Game {
   constructor(scene, hud) {
     this.scene = scene;
-    tuneScene(scene);
     this.hud = hud;
     this.audio = new RideAudio();
     this.panels = new Panels(this);
@@ -187,28 +84,28 @@ class Game {
     if (this.panels.current || this.pressed.has(id)) return;
     if (this.ride.mode === 'ready' && buttons[action]) this.start();
     if (this.ride.mode !== 'riding') return;
-    if (buttons[action]) {
-      this.ride.adjust(action === 'plus' ? 2 : -2);
-      this.audio.ding('shift');
-    }
-    this.pressed.set(id, { action, time: performance.now() });
+    if (buttons[action]) this.audio.ding('shift');
+    this.pressed.set(id, { action, sampled: false });
   }
   release(id) {
     if (id === undefined) this.pressed.clear();
-    else this.pressed.delete(id);
-  }
-  held(now) {
-    let drive = 0,
-      steer = 0;
-    for (const { action, time } of this.pressed.values()) {
-      if (now - time > 0.25 * 1000) {
-        if (action === 'plus') drive++;
-        if (action === 'minus') drive--;
-      }
-      if (action === 'left') steer--;
-      if (action === 'right') steer++;
+    else {
+      const key = this.pressed.get(id);
+      if (key && !key.sampled && buttons[key.action]) this.ride.adjust(key.action === 'plus' ? 1 : -1.4);
+      this.pressed.delete(id);
     }
-    return { drive: clamp(drive, -1, 1), steer: clamp(steer, -1, 1) };
+  }
+  held() {
+    let drive = 0;
+    let steer = 0;
+    for (const key of this.pressed.values()) {
+      key.sampled = true;
+      if (key.action === 'minus') drive = -1;
+      if (key.action === 'plus' && !drive) drive = 1;
+      if (key.action === 'left') steer--;
+      if (key.action === 'right') steer++;
+    }
+    return { drive, steer: clamp(steer, -1, 1) };
   }
   async fullscreen() {
     try {
@@ -355,13 +252,10 @@ class Game {
     this.previous = now;
     const riding = this.ride.mode === 'riding';
     if (riding) {
-      const dt = Math.min(raw, 0.24);
-      const ceiling = Math.max(0.042, Math.min(0.105, (this.meanFrame || 0.016) * 1.65));
-      this.debt = Math.min(0.24, (this.debt || 0) + Math.max(0, dt - ceiling));
-      const pay = Math.min(this.debt, Math.max(0, ceiling - dt), dt * 0.15);
-      const simulated = Math.min(dt, ceiling) + pay;
-      this.debt -= pay;
-      const input = this.held(now);
+      // Browsers can throttle a visible window to 1 fps. Keep time and distance
+      // in sync there, but limit catch-up after a suspended machine wakes.
+      const simulated = Math.min(raw, 2);
+      const input = this.held();
       const steps = Math.max(1, Math.ceil(simulated * 100));
       for (let i = 0; i < steps; i++) this.ride.tick(simulated / steps, input);
       if (this.ride.events.length) this.notifications();
@@ -371,23 +265,22 @@ class Game {
         this.audio.update(this.ride);
         this.lastPaint = now;
       }
-      if (raw > 0 && raw < 0.2) this.meanFrame = (this.meanFrame || 0.016) * 0.95 + raw * 0.05;
+      if (raw > 0 && raw < 0.5) {
+        this.meanFrame = (this.meanFrame || 0.016) * 0.95 + raw * 0.05;
+      }
       if (this.meanFrame > 0.026) this.slowFrames++;
       else this.slowFrames = Math.max(0, this.slowFrames - 2);
       if (this.slowFrames > 33 && this.scene.scale > 0.62) {
         this.scene.scale = Math.max(0.62, this.scene.scale * 0.86);
-        this.scene.reduceShadows = true;
+        this.scene.reduceQuality?.();
         this.scene.resize();
         this.slowFrames = 0;
         this.meanFrame = 0.017;
       }
-    } else {
-      this.debt = 0;
     }
     const idle = this.ride.mode === 'ready' && !this.panels.current;
     if (idle) this.clock += Math.min(raw, 0.1);
     if (this.refresh || riding || (idle && now - this.lastRender > 100)) {
-      tuneScene(this.scene);
       this.scene.render(this.ride, this.view, this.clock);
       this.hud.marker(this.ride, this.scene);
       this.lastRender = now;

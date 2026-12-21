@@ -1,9 +1,12 @@
 import * as T from 'three';
-import { route, bend, clamp, mix, clearing, lake, randomSequence } from './route.js';
+import { route, bend, clamp, mix, smooth, clearing, lake, randomSequence } from './route.js';
+import { maxSpeed } from './ride.js';
+import { createLens } from './lens.js';
 import { materials } from './textures.js';
 import { buildChunk, disposeChunk, span } from './landscape.js';
 import { roadside, place, vehicle } from './props.js';
-import { cyclist, cockpit } from './cyclist.js';
+import { cyclist } from './cyclist.js';
+import { cockpit } from './cockpit.js';
 import { glowTexture } from './shapes.js';
 
 function pollen(sprite) {
@@ -19,12 +22,12 @@ function pollen(sprite) {
   g.setAttribute('position', new T.BufferAttribute(data, 3));
   const material = new T.PointsMaterial({
     map: sprite,
-    size: 0.081,
+    size: 0.037,
     color: 0xfff1a2,
     blending: T.AdditiveBlending,
     depthWrite: false,
     transparent: true,
-    opacity: 0.83,
+    opacity: 0.45,
   });
   const dust = new T.Points(g, material);
   dust.frustumCulled = false;
@@ -49,23 +52,26 @@ export class Scene {
     renderer.outputColorSpace = T.SRGBColorSpace;
     this.scale = 1;
     this.coarse = matchMedia('(pointer: coarse)').matches;
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.filtered = {};
     this.world = new T.Scene();
     this.world.background = new T.Color(0x9ed8ed);
-    this.world.fog = new T.FogExp2(0x95cde6, 0.009);
+    this.world.fog = new T.FogExp2(0x99c5e2, 0.012);
     this.mat = materials(images);
     this.world.add(this.mat.skyDome);
     this.camera = new T.PerspectiveCamera(50, 1, 0.055, 267);
     this.world.add(this.camera);
-    this.sun = new T.DirectionalLight(0xffe0b3, 2.26);
+    this.lens = this.coarse ? null : createLens(this.camera);
+    this.sun = new T.DirectionalLight(0xffe1ac, 2.45);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     Object.assign(this.sun.shadow.camera, { left: -6.9, right: 6.9, top: 7, bottom: -7, near: 0.1, far: 62 });
     this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.bias = -0.00027;
     this.sun.shadow.normalBias = 0.011;
-    this.world.add(this.sun, this.sun.target, new T.HemisphereLight(0xfffaff, 0xa9c1dd, 1.9));
-    const rim = new T.DirectionalLight(0xafffff, 1.01);
-    rim.position.set(3, 2, -4);
+    this.world.add(this.sun, this.sun.target, new T.HemisphereLight(0xe8f3ff, 0xaca691, 1.85));
+    const rim = new T.DirectionalLight(0xd8ebff, 0.85);
+    rim.position.set(2.5, 2, 4);
     this.world.add(rim);
     this.glow = glowTexture();
     this.player = cyclist(this.glow);
@@ -76,31 +82,55 @@ export class Scene {
     this.handsScene = new T.Scene();
     this.handsCamera = new T.PerspectiveCamera(55, 1, 0.018, 4);
     this.bar = cockpit();
-    const smallSun = new T.DirectionalLight(0xffebca, 2.35);
-    smallSun.position.set(-2.4, 3, 0.45);
-    this.handsScene.add(this.bar, smallSun, new T.HemisphereLight(0xfffaff, 0x9bb1db, 1.91));
+    this.gripLight = new T.DirectionalLight(0xffdfae, 2.35);
+    this.gripLight.position.set(-2.4, 3, -0.7);
+    const bounce = new T.DirectionalLight(0xd7eaff, 0.84);
+    bounce.position.set(2.8, 1.8, 1.1);
+    this.handsScene.add(this.bar, this.gripLight, bounce, new T.HemisphereLight(0xeff6ff, 0xa8a391, 1.6));
     this.blocks = new Map();
     this.lastBlock = null;
     this.sight = this.coarse ? 130 : 175;
     this.mat.uniforms.uSight.value = this.sight;
     this.resize();
   }
+  reduceQuality() {
+    this.lens?.dispose();
+    this.lens = null;
+    this.renderer.shadowMap.autoUpdate = false;
+  }
   resize() {
     const w = this.canvas.clientWidth || innerWidth,
       h = this.canvas.clientHeight || innerHeight;
     this.aspect = w / h;
     this.renderer.setPixelRatio(
-      Math.min(devicePixelRatio || 1, this.coarse ? 1.45 : 1.5, Math.sqrt(3100000 / (w * h))) * this.scale
+      Math.min(devicePixelRatio || 1, this.coarse ? 1.45 : 1.5, Math.sqrt(1950000 / (w * h))) * this.scale
     );
     this.renderer.setSize(w, h, false);
+    this.lens?.resize(this.canvas.width, this.canvas.height);
     this.camera.aspect = this.aspect;
     this.handsCamera.aspect = this.aspect;
     this.handsCamera.fov = Math.max(58, (2 * Math.atan(0.74 / this.aspect) * 180) / Math.PI);
-    this.handsCamera.zoom=.72;this.handsCamera.setViewOffset(1000*this.aspect,1000,0,-(this.aspect<1?74:innerHeight<480?83:108),1000*this.aspect,1000);
+    this.handsCamera.zoom = 0.72;
+    const shift = this.aspect < 1 ? 74 : h < 480 ? 83 : 108;
+    this.handsCamera.setViewOffset(1000 * this.aspect, 1000, 0, -shift, 1000 * this.aspect, 1000);
     this.camera.updateProjectionMatrix();
   }
   chunks(s) {
+    this.position = s;
     const block = Math.floor(s / span);
+    const offset = s - block * span;
+    if (this.lastBlock === block + 1 && offset >= 22) return;
+    this.loadBlock(block);
+    if (offset < 26 || this.pending || block >= 50) return;
+    this.pending = true;
+    const warm = () => {
+      this.pending = false;
+      if (this.lastBlock === block && this.position - block * span >= 22) this.loadBlock(block + 1);
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 780 });
+    else setTimeout(warm, 14);
+  }
+  loadBlock(block) {
     if (this.lastBlock === block) return;
     this.lastBlock = block;
     const low = Math.max(-1, block - 1),
@@ -133,35 +163,53 @@ export class Scene {
     const first = view === 1;
     const { s, speed, offset, seconds, crank } = ride;
     this.chunks(s);
-    const motion = clamp(speed / 16, 0, 1);
-    const bank = clamp(-bend(s) * speed * 0.51, -0.21, 0.21) - ride.lean * 0.095;
-    const here = route(s, offset);
-    const gentle = motion * Math.sin(crank * 2);
+    const cut = ride !== this.lastRide || view !== this.lastView || seconds < this.lastTime;
+    if (cut) this.filtered = {};
+    const step = cut ? 0 : clamp(seconds - this.lastTime, 0, 0.25);
+    this.lastRide = ride;
+    this.lastView = view;
+    this.lastTime = seconds;
+    const damp = (name, value, tau) => {
+      const prev = this.filtered[name] ?? value;
+      return (this.filtered[name] = mix(prev, value, -Math.expm1(-step / tau)));
+    };
+    if (!this.renderer.shadowMap.autoUpdate && (cut || seconds - (this.shadowTime || 0) >= 0.03)) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowTime = seconds;
+    }
+
     const narrow = clamp((1.21 - this.aspect) * 1.72, 0, 1);
-    const behind = first
-      ? -0.19
-      : 4.73 + narrow * 0.93 + (this.aspect < 1 && this.canvas.clientHeight < 620 ? 0.34 : 0);
-    const cameraSide = first ? offset : mix(offset, 0.43, 0.81 - 0.23 * narrow) + narrow * 0.28;
-    const p = route(s - behind, cameraSide, first ? 1.54 : 1.64 + narrow * 0.15);
+    const pace = this.still ? 0.33 : damp('pace', speed / maxSpeed, 0.42);
+    const pedal = this.still ? 0 : smooth(0, 60, ride.rpm);
+    const sway = Math.sin(crank - 0.27) * pedal;
+    const bob = Math.sin(crank * 2 - 0.35) * pedal;
+    const bank = damp('bank', clamp(-bend(s) * speed * 0.51 - ride.lean * 0.095, -0.23, 0.23), 0.1);
+    const here = route(s, offset);
+    const behind = first ? -0.21 : 4.12 + 0.5 * pace + 0.59 * narrow;
+    const cameraSide = first ? offset : mix(offset, 0.64, 0.73 - 0.36 * narrow);
+    const p = route(s - behind, cameraSide, first ? 1.41 : 1.46 + narrow * 0.1);
     const heading = route(s + (first ? 3.8 : 1.2)).angle;
     const pitch = Math.atan((route(s + 6).y - route(s - 3).y) / 9);
-    this.camera.position.set(p.x, p.y + 0.007 * gentle, p.z);
-    const yaw =
-      (first ? heading : mix(p.angle, heading, 0.73)) + (first ? ride.lean * 0.022 : 0.039 - narrow * 0.023);
+    const yaw = first ? heading + ride.lean * 0.022 : mix(p.angle, heading, 0.73) + 0.06 - narrow * 0.025;
+    this.camera.position.set(p.x, p.y + 0.003 * bob, p.z);
     this.camera.rotation.set(
-      pitch - (first ? 0.08 : 0.108 + narrow * 0.026) + 0.0015 * gentle,
-      -yaw,
-      bank * (first ? 0.25 : 0.081),
+      damp('pitch', pitch * 0.88, 0.12) - (first ? 0.105 : 0.099 + narrow * 0.021),
+      -damp('yaw', yaw, 0.06),
+      this.still ? 0 : bank * (first ? 0.19 : 0.065) + sway * (first ? 0.0016 : 0.0006),
       'YXZ'
     );
-    this.camera.fov = (first ? 60 : 50) + narrow * (first ? 13 : 10) + clamp((speed - 21) / 18, 0, 1) * 3.8;
+    this.camera.fov = (first ? 65 : 54) + narrow * (first ? 12 : 10) + pace * (first ? 17 : 16);
     this.camera.updateProjectionMatrix();
-    this.sun.position.set(here.x - 12, here.y + 17, here.z + 6);
+    const light = damp('sun', this.mat.sunlight(s, offset, Math.max(clearing(s), lake(s))), 0.17);
+    this.sun.position.set(here.x - 13, here.y + 17, here.z - 10);
     this.sun.target.position.set(here.x, here.y + 0.56, here.z - 1.8);
+    this.sun.intensity = 0.64 + 2.65 * light;
+    this.gripLight.intensity = 0.55 + 2.8 * light;
+    this.mat.shadow.opacity = 0.2 + 0.35 * light;
     this.player.root.visible = !first;
     if (!first) {
       place(this.player.root, s, offset, 0.008);
-      this.player.pose(crank, ride.distance, speed, bank, seconds);
+      this.player.pose(crank, ride.distance, speed, bank, seconds, ride.rpm, ride.grade);
     }
     this.rival.root.visible = Boolean(ride.rival);
     if (ride.rival) {
@@ -178,22 +226,24 @@ export class Scene {
     this.pollen.position.set(
       here.x + Math.sin(t * 0.28),
       here.y + 1.3 + 0.45 * Math.sin(t * 0.65),
-      here.z + (ride.distance % 12) * 0.5
+      here.z + Math.cos(t * 0.49)
     );
+    this.mat.uniforms.uBike.value.set(offset, s);
     this.mat.uniforms.uTime.value = t;
     this.mat.uniforms.uMist.value = 1.31 - 0.37 * clearing(s) - 0.53 * lake(s);
-    this.renderer.clear();
-    this.renderer.render(this.world, this.camera);
+    if (this.lens) {
+      this.lens.render(this.renderer, this.world, this.still ? 0 : smooth(25, maxSpeed, speed));
+    } else {
+      this.renderer.clear();
+      this.renderer.render(this.world, this.camera);
+    }
     if (first) {
-      this.bar.userData.updateScreen(ride);
+      this.bar.userData.update(ride, damp('brake', ride.braking ? 1 : 0, 0.08));
       this.renderer.clearDepth();
       const scale = Math.tan((this.handsCamera.fov * Math.PI) / 360);
-      this.bar.position.set(
-        Math.sin(crank) * 0.009 * motion,
-        -scale * (0.065 + narrow * 0.1) - 0.003 * gentle,
-        0
-      );
-      this.bar.rotation.z = bank * 0.41 + Math.sin(crank) * 0.008 * motion;
+      this.bar.position.set(0.0042 * sway, -scale * (0.041 + narrow * 0.1) - 0.002 * bob, 0);
+      this.bar.rotation.z = bank * 0.36 + 0.0036 * sway;
+      this.bar.rotation.y = damp('steer', bend(s) * 1.4 + ride.steer * 0.035, 0.13);
       this.handsCamera.position.y = 0.005;
       this.renderer.render(this.handsScene, this.handsCamera);
     }

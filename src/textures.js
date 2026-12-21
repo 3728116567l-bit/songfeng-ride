@@ -71,7 +71,7 @@ function canopy(image) {
   for (let i = 0; i < 21; i++) {
     const base = rand() * 2048;
     const spread = 720 + rand() * 640;
-    const w = spread * (0.28 + rand() * 0.17);
+    const w = spread * (0.23 + rand() * 0.15);
     const a = Math.PI / 2 - 0.31 - rand() * 0.44;
     const left = 115 + rand() * 170;
     const [x, y, sw, sh] = treeRects[i % 3];
@@ -86,10 +86,23 @@ function canopy(image) {
   t.globalCompositeOperation = 'source-in';
   t.fillStyle = '#000';
   t.fillRect(0, 0, layer.width, layer.height);
-  ctx.filter = 'blur(2.4px)';
+  ctx.filter = 'blur(1.7px)';
   ctx.drawImage(layer, 0, 0);
   ctx.filter = 'none';
-  return texture(c);
+  // Read a small copy once so the rider and grips cross the same patches of shade as the road.
+  const sample = document.createElement('canvas');
+  sample.width = 128;
+  sample.height = 256;
+  const small = sample.getContext('2d');
+  small.drawImage(c, 0, 0, 128, 256);
+  const pixels = small.getImageData(0, 0, 128, 256).data;
+  function sunlight(s, x, open) {
+    const column = Math.floor(((x + 12) / 25) * 128);
+    const row = 255 - (Math.floor((s / 58) * 256) % 256);
+    const light = pixels[4 * (row * 128 + column)] / 255;
+    return light + (1 - light) * open * 0.8;
+  }
+  return { map: texture(c), sunlight };
 }
 
 const common = `
@@ -112,20 +125,23 @@ const common = `
   vec3 skyColor(vec3 dir);
   vec3 atmosphere(vec3 col) {
     float d=distance(cameraPosition,vWorld);
-    float haze=1.-exp(-.011*uMist*max(0.,d-6.));
-    vec3 fog=mix(vec3(.24,.66,.86),vec3(.64,.85,.97),smoothstep(58.,uSight,d));
     vec3 dir=normalize(vWorld-cameraPosition);
-    float glow=pow(max(0.,dot(dir,normalize(vec3(-.47,.44,-.89)))),10.);
-    col+=vec3(1.,.85,.54)*glow*.105;
-    // Sunlit mist catches in narrow openings in the canopy, strongest beyond the foreground.
+    float lowMist=1.-smoothstep(.02,.34,dir.y);
+    float haze=1.-exp(-.014*uMist*max(0.,d-5.)*(.82+.2*lowMist));
+    vec3 fog=mix(vec3(.31,.56,.76),vec3(.68,.83,.94),smoothstep(32.,uSight,d));
+    vec3 sun=normalize(vec3(-.62,.56,-.8));
+    float alignment=max(0.,dot(dir,sun));
+    float glow=pow(alignment,12.);
+    fog+=vec3(.29,.165,.03)*glow;
+    // Narrow openings in the canopy catch light above the road.
     vec2 plane=dir.xy/max(.45,-dir.z);
-    float slope=(plane.x+.75)/max(.13,.91-plane.y);
-    float scatter=smoothstep(3.,26.,d)*(1.-smoothstep(78.,165.,d));
-    float opening=exp(-4.7*abs(slope-.66))*smoothstep(-.32,.48,plane.y);
-    float shaft=pow(.5+.5*sin(42.*slope+sin(11.*slope)*1.75+cameraPosition.z*.034),4.);
+    float slope=(plane.x+.77)/max(.12,.77-plane.y);
+    float scatter=smoothstep(5.,35.,d)*(1.-smoothstep(72.,155.,d));
+    float opening=exp(-2.8*abs(slope-.53))*smoothstep(-.24,.35,plane.y);
+    float shaft=pow(.5+.5*sin(36.*slope+sin(11.*slope)*1.75+cameraPosition.z*.034),4.);
     float fine=pow(.5+.5*sin(113.*slope+sin(49.*slope)+cameraPosition.z*.042),9.);
-    col+=vec3(1.,.93,.62)*scatter*opening*(.11+.19*shaft+.12*fine);
-    vec3 shaded=mix(col,fog,haze*.92);
+    col+=vec3(1.,.83,.48)*(glow*.14+scatter*opening*(.12+.22*shaft+.09*fine));
+    vec3 shaded=mix(col,fog,haze*.96);
     if(d>uSight*.68)shaded=mix(shaded,skyColor(dir),smoothstep(uSight*.68,uSight*.98,d));
     return shaded;
   }
@@ -148,33 +164,43 @@ const vertex = `
   }
 `;
 const road = `
+  uniform vec2 uBike;
   void main() {
     float x=abs(vUV.x);
     float s=vUV.y;
     vec2 p=vUV;
-    vec3 grain=texture2D(uNoise,p/3.).rgb;
-    float coarse=texture2D(uNoise,p/16.).r;
+    vec3 grain=texture2D(uNoise,p/3.6).rgb;
+    vec3 aggregate=texture2D(uNoise,p/13.).rgb;
+    float variation=field(p*vec2(1.3,.54));
     float light=mix(.035,1.,shadow(p));
-    light=mix(light,1.,vLight.y*.21);
+    light=mix(light,1.,vLight.y*.65);
     light=mix(light,.92,vLight.z);
-    vec3 col=mix(vec3(.119,.181,.308),vec3(.431,.435,.47),light);
-    col+=vec3(.19,.17,.16)*(grain.r-.5)+.075*(coarse-.5)+.065*(field(p)-.5);
-    col+=.021*sin(x*3.8+field(p*.1)*2.)+.013*sin(x*6.2);
-    col-=vec3(.05,.038,.026)*smoothstep(3.62,4.14,x);
+    float wear=smoothstep(.68,.96,cos(4.15*x+variation*.36+2.39));
+    vec3 col=mix(vec3(.12,.155,.218),vec3(.425,.408,.374),light);
+    col+=vec3(.22,.21,.19)*(grain.r-.5)+.106*(aggregate.r-.5)+.112*(variation-.5);
+    col+=.029*wear+.011*sin(x*6.2+variation);
+    float specks=smoothstep(.85,.99,aggregate.g)*(.4+.6*grain.b);
+    col+=vec3(.075,.065,.05)*specks;
+    // Grazing sunlight on worn asphalt leaves the edges dark and granular.
+    vec3 viewDir=normalize(cameraPosition-vWorld);
+    float glint=pow(1.-sat(viewDir.y),5.)*sat(.4+viewDir.x);
+    col+=vec3(.19,.163,.105)*glint*light*(.7+variation);
+    col-=vec3(.075,.056,.038)*smoothstep(3.47,4.14,x);
     float edge=softLine(x-3.68,.065);
     float centre=softLine(x-.122,.052);
     float passing=smoothstep(604.,636.,s)*(1.-smoothstep(946.,985.,s));
     float dash=1.-smoothstep(3.6,3.7,mod(s,6.4));
     if(vUV.x>0.) centre*=mix(1.,dash,passing);
-    vec3 yellow=mix(vec3(.82,.58,.16),vec3(1.,.80,.27),light);
+    vec3 yellow=mix(vec3(.9,.59,.125),vec3(1.,.76,.24),light);
     vec3 white=mix(vec3(.63,.75,.85),vec3(.97,.97,.90),light);
-    col=mix(col,yellow+(.5-grain.g)*.05,centre*.97);
-    col=mix(col,white+(.5-grain.b)*.05,edge*.94);
+    float paint=1.-.19*smoothstep(.72,.97,aggregate.b);
+    col=mix(col,yellow+(.5-grain.g)*.09,centre*.98*paint);
+    col=mix(col,white+(.5-grain.b)*.05,edge*.96*paint);
     float margin=smoothstep(3.84,4.18,x+(grain.g-.5)*.13);
     col=mix(col,vec3(.48,.44,.38)*(.64+.38*light)+vec3((grain.r-.5)*.37),margin*.96);
     if(vLight.z>.85) col*=1.-.27*softLine(mod(s+.1,11.)-.1,.032);
     // Each guiding mark lies flat on the road, so its motion and foreshortening are physical.
-    float local=mod(s+59.,72.);
+    float local=mod(s+65.,72.)-6.;
     float ax=abs(vUV.x-1.64);
     float arrows=0.;
     float halo=0.;
@@ -190,7 +216,11 @@ const road = `
       float check=mod(floor((vUV.x+4.)*2.)+floor((s+1.)*2.),2.);
       col=mix(col,mix(vec3(.095,.15,.18),vec3(.96,.98,.97),check),.88);
     }
-    gl_FragColor=vec4(atmosphere(col),1.);
+    vec2 delta=vUV-uBike;
+    vec2 contact=vec2(delta.x*11.,(abs(delta.y)-.51)*4.5);
+    vec2 ambient=delta*vec2(2.6,1.15);
+    col*=1.-.55*exp(-dot(contact,contact))-.24*exp(-dot(ambient,ambient));
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(atmosphere(col),1.)));
   }
 `;
 
@@ -201,39 +231,51 @@ const meadow = `
     vec3 grain=texture2D(uNoise,world/7.).rgb;
     float light=mix(.055,1.,shadow(vUV));
     light=mix(light,1.,vLight.y*.67);
-    float slope=vLight.x;
+    float contact=vLight.x;
     float w=abs(vUV.x);
     float sun=sat((macro-.18)*1.62+light*.53-.28);
-    vec3 dark=vec3(.079,.248,.176);
-    vec3 bright=vec3(.57,.727,.19);
+    vec3 dark=vec3(.056,.169,.126);
+    vec3 bright=vec3(.57,.69,.223);
     vec3 col=mix(dark,bright,sun);
-    col*=.71+.35*light+.13*slope;
+    col*=(.8+.35*light)*contact;
     col+=vec3(.26,.26,.103)*(grain.r-.5)+vec3(.09,.106,.06)*(grain.b-.5);
     col=mix(col,vec3(.205,.294,.26),.55*smoothstep(10.,32.,w));
     col=mix(vec3(.41,.392,.304)*(.63+.37*light)+(grain.g-.5)*.17,col,smoothstep(4.,4.58,w+grain.r*.22));
-    gl_FragColor=vec4(atmosphere(col),1.);
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(atmosphere(col),1.)));
   }
 `;
 
 const foliage = `
   uniform sampler2D uLeaves;
   void main() {
-    vec4 sampleColor=texture2D(uLeaves,vUV);
     float d=distance(cameraPosition,vWorld);
+    if(d>uSight)discard;
+    vec4 sampleColor=texture2D(uLeaves,vUV,smoothstep(18.,85.,d)*1.48);
     if(sampleColor.a<.33) discard;
     vec3 col=sampleColor.rgb*vLight;
-    col=mix(col,vec3(.02,.184,.26),.075);
-    col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.08);
+    float sun=field(vWorld.xz*.38+vWorld.y*.18);
+    float variation=smoothstep(.36,.63,sun);
+    float crown=smoothstep(4.,19.,vWorld.y-cameraPosition.y);
+    vec3 tint=mix(vec3(.60,.75,.83),vec3(1.23,1.12,.87),mix(variation,1.,.4*crown));
+    col*=tint;
+    col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.14);
     col=atmosphere(col);
-    if(d>uSight)discard;
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(col,1.)));
+  }
+`;
+
+const litter = `
+  void main() {
+    float light=mix(shadow(vUV),1.,.16);
+    vec3 col=vLight*mix(vec3(.44,.48,.55),vec3(1.,.94,.79),light);
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(atmosphere(col),1.)));
   }
 `;
 
 const groundDetail = `
   void main() {
-    vec3 col=vLight;
-    gl_FragColor=vec4(atmosphere(col),1.);
+    vec3 col=vLight*mix(vec3(.65,.8,.91),vec3(1.,.98,.78),smoothstep(.3,.64,field(vWorld.xz*.38)));
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(atmosphere(col),1.)));
   }
 `;
 
@@ -241,8 +283,8 @@ const rock = `
   void main() {
     float substance=field(vWorld.xz+vWorld.y*1.4);
     float sand=texture2D(uNoise,(vWorld.xy+vWorld.z*.57)/5.).r;
-    vec3 color=vLight*(.77+.38*substance)+(sand-.5)*.16;
-    gl_FragColor=vec4(atmosphere(color),1.);
+    vec3 color=vLight*(.53+.4*substance)+(sand-.5)*.14;
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(atmosphere(color),1.)));
   }
 `;
 const skyVertex = `
@@ -259,7 +301,8 @@ const skyFunctions = `
     float angle=atan(dir.x,-dir.z);
     vec2 uv=vec2(.562+angle*.385,.166+asin(clamp(dir.y,-1.,1.))*2.05);
     vec3 c=texture2D(uSky,uv).rgb;
-    c=mix(c,vec3(.16,.55,.88),smoothstep(.92,1.42,uv.y));
+    c=mix(c,vec3(.26,.59,.83),smoothstep(.82,1.,uv.y));
+    c=mix(c,vec3(.61,.77,.91),.15);
     c=mix(c,vec3(.65,.9,1.),.13*(1.-smoothstep(.16,.67,uv.y)));
     return c;
   }
@@ -271,9 +314,9 @@ const skyFragment =
   void main() {
     vec3 dir=normalize(vDir);
     vec3 c=skyColor(dir);
-    float sun=pow(max(dot(normalize(vec3(-.43,.39,-1.)),dir),0.),21.);
+    float sun=pow(max(dot(normalize(vec3(-.62,.56,-.8)),dir),0.),21.);
     c+=vec3(1.,.83,.54)*.24*sun;
-    gl_FragColor=vec4(c,1.);
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(c,1.)));
   }
 `;
 const water = `
@@ -283,22 +326,24 @@ const water = `
     float wave=texture2D(uNoise,p/57.+vec2(.0,uTime*.0025)).r;
     float wave2=texture2D(uNoise,p/19.-vec2(.0033*uTime,.0)).g;
     vec3 reflection=skyColor(normalize(vec3(dir.x,-dir.y+(wave-.5)*.16,dir.z)));
-    vec3 c=mix(vec3(.025,.58,.674),reflection,.39+.22*(1.+dir.y));
+    vec3 c=mix(vec3(.055,.447,.55),reflection,.39+.22*(1.+dir.y));
     c+=vec3(.56,.85,1.)*(wave2-.5)*.18;
     c+=vec3(.6,.6,.54)*smoothstep(.78,.94,wave*.44+wave2*.56);
     float d=length(vWorld-cameraPosition);
     c=mix(c,vec3(.59,.874,.968),.7*smoothstep(25.,160.,d));
-    gl_FragColor=vec4(c,1.);
+    gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(c,1.)));
   }
 `;
 
 export function materials(images) {
   const uSky = texture(images.sky, false);
   uSky.wrapS = T.MirroredRepeatWrapping;
+  const shade = canopy(images.trees);
   const uniforms = {
     uSky: { value: uSky },
+    uBike: { value: new T.Vector2() },
     uNoise: { value: noiseMap() },
-    uShade: { value: canopy(images.trees) },
+    uShade: { value: shade.map },
     uTime: { value: 0 },
     uMist: { value: 1 },
     uSight: { value: 170 },
@@ -326,6 +371,7 @@ export function materials(images) {
   return {
     uniforms,
     skyDome,
+    sunlight: shade.sunlight,
     road: shader(road),
     meadow: shader(meadow),
     rock: shader(rock),
@@ -333,6 +379,7 @@ export function materials(images) {
     plants: shader(foliage, { uLeaves: { value: plantMap } }),
     water: shader(water),
     detail: shader(groundDetail),
+    litter: shader(litter),
     shadow: new T.ShadowMaterial({
       opacity: 0.54,
       depthWrite: false,

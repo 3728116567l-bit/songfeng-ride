@@ -1,4 +1,5 @@
 import { clamp, clock, stages, twoDigits, distanceText } from './route.js';
+import { maxSpeed } from './ride.js';
 import { icon, applyIcons } from './icons.js';
 import { RouteMap } from './map.js';
 
@@ -15,7 +16,7 @@ function cueWindow(r, g) {
     a = r.stageTime;
   if (r.mode === 'ready') return true;
   if (r.mode !== 'riding') return false;
-  if (r.parked && r.speed === 0) return false;
+  if (r.speed === 0) return true;
   let key = '',
     showFor = 5.4,
     remindAfter = 0;
@@ -97,11 +98,10 @@ function cueWindow(r, g) {
   const visible = spent < showFor || (remindAfter > 0 && spent >= remindAfter && spent < remindAfter + 4.1);
   return visible;
 }
-// Nine graduations, one restrained arc, no flashing or glow.
 function speedDial(speed) {
   const c = el('dial').getContext('2d');
-  const rad = (v) => ((146 + v * 6.2) * Math.PI) / 180;
-  const progress = clamp(speed, 0, 40);
+  const rad = (v) => ((146 + (v / maxSpeed) * 248) * Math.PI) / 180;
+  const progress = clamp(speed, 0, maxSpeed);
   c.clearRect(0, 0, 540, 490);
   function ring(end, color, width) {
     c.beginPath();
@@ -111,9 +111,9 @@ function speedDial(speed) {
     c.lineWidth = width;
     c.stroke();
   }
-  ring(40, 'rgba(226,249,255,.46)', 6);
+  ring(maxSpeed, 'rgba(226,249,255,.46)', 6);
   if (progress > 0.02) ring(progress, '#78f2d5', 8);
-  for (let i = 0; i <= 40; i += 5) {
+  for (let i = 0; i <= maxSpeed; i += 5) {
     const a = rad(i),
       x = Math.cos(a),
       y = Math.sin(a),
