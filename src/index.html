@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <meta name="theme-color" content="#102938" />
-    <title>松风骑行 · 云杉湖山道</title>
+    <title>松风骑行 · 1.5 公里实验版</title>
     <style>
       /*STYLE*/
     </style>
@@ -13,20 +13,7 @@
     <main id="game" data-state="ready" data-camera="3">
       <canvas id="road" aria-label="云杉湖山道骑行场景"></canvas>
       <div id="shading"></div>
-      <div id="target" aria-hidden="true" hidden><i></i><span></span></div>
       <header id="top">
-        <button
-          id="mapButton"
-          class="glass"
-          title="路线总览与分段体验"
-          aria-label="打开路线总览与分段体验"
-        >
-          <canvas id="miniMap" aria-hidden="true"></canvas>
-          <span class="map-heading"
-            ><i data-icon="mountain"></i><b>云杉湖山道</b><span id="mapLength">2.40 km</span></span
-          >
-          <i data-icon="expand" class="map-expand"></i>
-        </button>
         <section id="course" aria-label="完成进度">
           <div class="stage-meta">
             <div class="current-stage">
@@ -43,24 +30,17 @@
             aria-valuemax="100"
             aria-valuenow="0"
           ></div>
-          <div id="remaining"><i data-icon="flag"></i><span id="end-distance">距终点 2.40 km</span></div>
+          <div id="remaining"><i data-icon="flag"></i><span id="end-distance">距终点 1.50 km</span></div>
         </section>
         
       </header>
-      <aside id="coach" class="glass">
-        <div class="cue-title">
-          <i id="cue-icon" data-icon="speed"></i>
-          <h1 id="cue-title">林间热身</h1>
-        </div>
-        <div id="cue-text"></div>
+      <div id="launch">
         <button id="start" class="primary">
           <i data-icon="play"></i><span>开始骑行</span>
         </button>
-        <div id="cue-status" hidden>
-          <div class="mini-track"><div id="cue-fill"></div></div>
-          <span id="cue-value"></span>
-        </div>
-      </aside>
+        <button id="choose" title="路线总览与分段体验" aria-label="分段体验"><i data-icon="route"></i></button>
+        <button id="help" title="骑行说明与语音设置" aria-label="骑行说明"><i data-icon="help"></i></button>
+      </div>
       <div id="toast" role="status" aria-live="polite"></div>
       <div id="bottom">
         <section id="speed" aria-label="骑行速度" data-metric="speed">
@@ -70,7 +50,7 @@
             <div class="digits"><b id="speed-value">0.0</b></div>
             <span class="speed-unit">km/h</span>
           </div>
-          <div id="grade"><i data-icon="slope"></i><span>坡度</span><b id="slope">+0.5%</b></div>
+          <div id="grade"><i data-icon="slope"></i><span>坡度</span><b id="slope">+0.3%</b></div>
         </section>
         <section id="telemetry" aria-label="运动数据">
           <div class="reading" data-metric="time">

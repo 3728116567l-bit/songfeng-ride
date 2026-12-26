@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { Ride, maxSpeed } from './src/ride.js';
+import { Ride, maxSpeed, encounters, cues } from './src/ride.js';
 import { crossing, signs, pedestrianPose } from './src/crossing.js';
-import { stages, gradient } from './src/route.js';
+import { stages, gradient, route, length, bridgeTowers, sprintAt } from './src/route.js';
 
 function tickFor(ride, seconds, input = {}) {
   for (let i = 0; i < seconds * 60; i++) ride.tick(1 / 60, input);
@@ -9,17 +9,17 @@ function tickFor(ride, seconds, input = {}) {
 function ideal(ride) {
   switch (ride.stage) {
     case 0:
-      return ride.s < crossing.warning ? 22 : ride.s < crossing.exit ? 13.5 : 16;
+      return ride.s < crossing.firstSight ? 22 : ride.s < crossing.exit ? 13.5 : 16;
     case 1:
-      return ride.s < 356 ? 16 : ride.s < 506 ? 14 : 22;
+      return ride.done.carA ? 22 : 16;
     case 2:
       return ride.done.pass ? 23 : 30;
     case 3:
       return maxSpeed;
     case 4:
-      return ride.s < 1650 ? 16 : 10;
+      return 16;
     case 5:
-      return ride.s > 2115 ? 32 : 24;
+      return ride.s > 1325 ? 32 : 24;
   }
 }
 function rideToEnd(ride, target, dt) {
@@ -39,10 +39,6 @@ function rideToEnd(ride, target, dt) {
     assert.ok(ride.speed >= 0 && ride.speed <= maxSpeed);
     assert.ok(ride.fraction >= 0 && ride.fraction <= 1);
     assert.ok(ride.bpm >= 60 && ride.bpm <= 190);
-    if (Math.floor(ride.s) !== Math.floor(previous)) {
-      const guide = ride.guide();
-      assert.ok(!/按住|按下|按键|触屏|空格|[↑↓←→]|\b[WASD]\b|\d+\s*[-–~至]\s*\d+\s*(km\/h|rpm)/i.test(guide.text), guide.text);
-    }
     previous = ride.s;
     fuel = ride.kcal;
   }
@@ -58,7 +54,7 @@ for (const index of [0, 1, 2, 3, 4, 5, null]) {
   const ride = new Ride(index);
   assert.equal(ride.mode, 'ready');
   rideToEnd(ride, ideal, 1 / 60);
-  assert.equal(ride.successes, ride.currentCues.length);
+  assert.equal(ride.successes, ride.currentCues.length, JSON.stringify(ride.done));
   assert.equal(ride.events.filter((e) => e.type === 'success').length, ride.successes);
   if (index !== null) {
     assert.equal(ride.distance, stages[index].end - stages[index].start);
@@ -114,7 +110,7 @@ tickFor(fallBehind, 100);
 assert.ok(fallBehind.rival.s - fallBehind.s < 61);
 tickFor(fallBehind, 24, { drive: 1 });
 assert.equal(fallBehind.done.pass, true);
-assert.ok(gradient(1230) > 5);
+assert.ok(gradient(740) > 5);
 function stopTime(position, drive, fps) {
   const ride = new Ride();
   ride.start();
@@ -135,11 +131,11 @@ function stopTime(position, drive, fps) {
 }
 
 for (const fps of [30, 60, 120]) {
-  const flat = stopTime(1950, 0, fps);
-  const brake = stopTime(1950, -1, fps);
+  const flat = stopTime(1220, 0, fps);
+  const brake = stopTime(1220, -1, fps);
   assert.ok(flat > 18 && flat < 25);
   assert.ok(brake > 3 && brake < 5);
-  assert.ok(stopTime(1150, 0, fps) < flat && stopTime(1490, 0, fps) > flat);
+  assert.ok(stopTime(704, 0, fps) < flat && stopTime(939, 0, fps) > flat);
   const bike = new Ride();
   bike.start();
   for (let i = 0; i < 3 * fps; i++) bike.tick(1 / fps, { drive: 1 });
@@ -148,8 +144,8 @@ for (const fps of [30, 60, 120]) {
   assert.ok(bike.speed > 24 && bike.speed < 27);
 }
 assert.equal(maxSpeed, 40);
-assert.equal(crossing.center - signs[0].s, 150);
-assert.equal(crossing.center - signs[1].s, 80);
+assert.equal(crossing.center - signs[0].s, 66);
+assert.equal(crossing.center - signs[1].s, 40);
 assert.ok(signs[2].s >= crossing.stripeStart && signs[2].s <= crossing.stripeEnd);
 assert.ok(pedestrianPose(0).side < -4.18);
 assert.equal(pedestrianPose(0.5).side, 0);
@@ -163,7 +159,8 @@ for (const fps of [30, 60, 120]) {
       const previous = moving.sway;
       moving.tick(1 / fps, { drive });
       assert.ok(Math.abs(moving.sway - previous) <= 13 / fps);
-      if (i < fps) continue;
+      // Braking follows a fully settled coast. Sample both seconds to include a full sway cycle.
+      if (drive !== -1 && i < fps) continue;
       low = Math.min(low, moving.sway);
       high = Math.max(high, moving.sway);
     }
@@ -181,11 +178,11 @@ for (const fps of [30, 60, 120]) {
     assert.equal(fast.atCrossing, false);
     fast.tick(1 / fps, { drive: 1 });
   }
-  assert.ok(fast.atCrossing && fast.guide().text.includes('前方有行人，限速 **15 km/h**'));
+  assert.ok(fast.atCrossing && fast.task === 'walk');
   while (fast.speed > 0 && fast.seconds < 60) fast.tick(1 / fps, { drive: 1 });
   assert.ok(fast.s <= crossing.stop && fast.s > crossing.stop - 0.1);
   assert.ok(fast.walk > 0 && fast.walk < 1);
-  assert.ok(fast.guide().text.includes('等行人通过'));
+  assert.ok(fast.assisted);
   fast.pause();
   const saved = JSON.stringify(fast);
   tickFor(fast, 10, { drive: 1 });
@@ -197,16 +194,59 @@ for (const fps of [30, 60, 120]) {
   assert.equal(fast.events.find((e) => e.key === 'walk').type, 'notice');
 }
 
-// A clean pass at 22 km/h must count, without the old 26 km/h gate.
 const pass = new Ride(2);
-assert.equal(pass.rival.speed, 20);
-assert.ok(pass.guide().text.includes('20 km/h'));
 pass.start();
 pass.speed = 22;
-pass.rival.s = pass.s + 2;
-for (let i = 0; i < 1000 && !pass.done.pass; i++)
-  pass.tick(1 / 60, { drive: pass.speed < 22 ? 1 : 0 });
+pass.rival.s = pass.s - 4;
+pass.tick(1 / 60, { drive: 1 });
+assert.equal(pass.done.pass, undefined);
+tickFor(pass, 1, { drive: 1 });
 assert.equal(pass.done.pass, true);
-assert.ok(pass.maxSpeed < 23 && pass.s - pass.rival.s >= 3);
 assert.equal(pass.events.filter((e) => e.key === 'pass').length, 1);
 console.log('Coasting, sway, braking, pausing, overtaking and pedestrian checks passed.');
+
+import { csv } from './src/recorder.js';
+assert.equal(length, 1500);
+assert.equal(crossing.center, 160);
+assert.equal(encounters.length, 1);
+assert.deepEqual(stages.map(st => st.start), [0, 200, 380, 640, 900, 1200]);
+assert.deepEqual(stages.map(st => st.end), [200, 380, 640, 900, 1200, 1500]);
+assert.equal(stages[4].name, '下坡放松');
+assert.equal(length - sprintAt, 150);
+assert.equal(cues.length, 8);
+const grades = Array.from({length: length + 1}, (_, s) => gradient(s));
+assert.equal(Math.max(...grades), 13);
+assert.equal(Math.min(...grades), -12.5);
+for (const s of bridgeTowers) assert.equal(gradient(s), 0);
+for (let s = 1; s <= length; s++) {
+  const a = route(s - 1), b = route(s);
+  assert.ok(Math.abs(a.grade - b.grade) < 0.5);
+  assert.ok(Math.abs(Math.hypot(b.x-a.x, b.y-a.y, b.z-a.z)-1) < 1e-8);
+}
+for (const fps of [30, 60, 100, 120]) {
+  const r = new Ride();
+  rideToEnd(r, ideal, 1 / fps);
+  assert.equal(r.successes, 8);
+  assert.deepEqual(r.timeline.filter(x => x.event === '任务开始').map(x => Math.floor(x.s)),
+    [0,70,200,380,640,900,1200,1350]);
+  assert.equal(r.timeline.filter(x => x.event === '任务达成').length, 8);
+  assert.equal(r.timeline.filter(x => x.event === '语音触发' && x.detail === 'carA').length, 1);
+  assert.equal(r.timeline.filter(x => x.event === '语音触发' && x.detail === 'walk').length, 1);
+  assert.ok(r.entryHeart > 85 && r.recoveryGoal === r.entryHeart - 5);
+  const recovery = r.timeline.find(e => e.event === '任务达成' && e.task === 'recover');
+  assert.ok(recovery.heart <= r.recoveryGoal && recovery.s >= 900 && recovery.s < 1200);
+  const data = csv(r);
+  assert.ok(data.startsWith('\ufeff'));
+  assert.ok(data.includes('下坡放松') && data.includes('深呼吸') && data.includes('1500.00'));
+  assert.equal(data.split('\r\n').length, r.history.length + r.timeline.length + 1);
+  const rush = new Ride();
+  rideToEnd(rush, () => maxSpeed, 1 / fps);
+  assert.equal(rush.done.walk, false);
+  assert.equal(rush.done.recover, false);
+  assert.equal(rush.done.carA, false);
+  assert.equal(rush.done.warm, false);
+  assert.ok(rush.timeline.some(row => row.event === '辅助刹车开始'));
+  assert.ok(rush.timeline.some(row => row.event === '辅助刹车结束'));
+  assert.ok(rush.seconds < 180);
+  console.log(fps, 'fps · 8/8', r.seconds.toFixed(1), 's · full effort', rush.seconds.toFixed(1), 's');
+}

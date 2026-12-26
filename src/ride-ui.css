@@ -449,60 +449,6 @@
   min-width: 0;
   margin: 0;
 }
-#game #coach.crossing {
-  border-color: #ffda7d8a;
-}
-#game #coach.crossing #cue-icon,
-#game #coach.crossing #cue-text strong {
-  color: #ffe082;
-}
-#game #coach.crossing.over-limit #cue-text strong {
-  color: #ffba92;
-}
-#game #coach.crossing #cue-fill {
-  background: #ffcf62;
-}
-#game #coach[data-result='success'] {
-  border-color: #7cfacfaa;
-  background: linear-gradient(115deg, #073d36b3, #06272778);
-}
-#game #coach[data-result='success'] #cue-icon {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: 1.4em;
-  height: 1.4em;
-  flex-shrink: 0;
-  color: #08352f;
-  background: #84f3cc;
-}
-#game #coach[data-result='success'] #cue-icon svg {
-  width: 1em;
-  height: 1em;
-}
-#game #coach[data-result='success'] #cue-value {
-  color: #b8ffe6;
-}
-#game #coach[data-result='success'] #cue-fill {
-  background: #84f3cc;
-}
-#game #coach[data-result='notice'] {
-  border-color: #ffdb9a90;
-}
-@media (prefers-reduced-motion: no-preference) {
-  #game #coach[data-result='success'] #cue-icon path {
-    stroke-dasharray: 28;
-    animation: checkmark 0.34s ease-out both;
-  }
-}
-@keyframes checkmark {
-  from {
-    stroke-dashoffset: 28;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 @media (max-width: 1020px) {
   #game #bottom {
     grid-template-columns: var(--dial) minmax(0, 1fr);
@@ -518,4 +464,54 @@
   #game #bottom #telemetry {
     grid-area: 2 / 1;
   }
+}
+
+/* Start controls disappear together, leaving the original course and metrics alone. */
+#game #launch {
+  position: absolute;
+  z-index: 5;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(6, 24, 33, 0.78);
+  border: 1px solid #e2fffa38;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px #001b2829;
+  backdrop-filter: blur(12px);
+}
+#game #launch button {
+  position: static;
+  margin: 0;
+  min-width: 42px;
+  min-height: 42px;
+  width: auto;
+  border-radius: 10px;
+  font-size: 15px;
+}
+#game #launch #start { padding: 0 16px; white-space: nowrap; }
+#game #launch .ico { width: 19px; height: 19px; }
+#game #launch button:not(#start):hover { background: #ffffff26; }
+#game #launch #start:hover { background: #95ffe4; }
+@media (max-width: 800px), (orientation: portrait) {
+  #game #launch {
+    top: calc(var(--edge) + 90px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (orientation: portrait) {
+  #game #course { top: 0; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  #game #launch { top: 30%; }
+}
+
+.panel-pause .pause-actions button:last-child { grid-column: auto; }
+@media (max-width: 490px) {
+  .panel-report .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .panel-report .dialog-actions button:last-child { grid-column: span 2; }
+  .panel-help .dialog-actions { flex-wrap: wrap; }
 }

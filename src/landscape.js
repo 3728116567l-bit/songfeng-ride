@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {
-  route,
+  route, waterLevel,
   terrain,
   bridge,
   lake,
@@ -76,7 +76,7 @@ function strip(parent, mat, start, side, kind) {
       if (kind === 'water') h = 0;
       const pos = route(s, x, h);
       if (kind === 'water') {
-        pos.y = route(s < 1200 ? 710 : 1980).y - 2.5;
+        pos.y = waterLevel(s);
         if (Math.abs(x) > 8) {
           const straight = route(s, side * 8);
           pos.x = straight.x + side * (Math.abs(x) - 8);
@@ -211,7 +211,7 @@ function roadLitter(surface, start) {
   const rand = randomSequence((start + 387) * 3191);
   for (let i = 0; i < 48; i++) {
     const s = start + rand() * span;
-    if (bridge(s) > 0.05 || s > 2380) continue;
+    if (bridge(s) > 0.05 || s > 1480) continue;
     const side = rand() < 0.5 ? -1 : 1;
     const x = side * (3.99 - 3.66 * rand() ** 3);
     const count = 2 + Math.floor(rand() * 9);
@@ -253,8 +253,8 @@ export function buildChunk(start, mat, quality = 1) {
     const meadow = strip(parent, mat, start, dir, 'meadow');
     verges[dir] = meadow;
     if (
-      (dir > 0 && ((start > 432 && start < 1104) || (start > 1550 && start < 2360))) ||
-      (dir < 0 && start >= 1776 && start < 2240)
+      (dir > 0 && ((start >= 288 && start < 700) || (start >= 1008 && start < 1488))) ||
+      (dir < 0 && start >= 1104 && start < 1440)
     )
       strip(parent, mat, start, dir, 'water');
     for (let i = 0; i < 109; i++) {
@@ -263,9 +263,9 @@ export function buildChunk(start, mat, quality = 1) {
       const variant = Math.floor(rand() * 3);
       const open = clearing(s);
       if (bridge(s) > 0.06 || (dir > 0 && lake(s) > 0.48)) continue;
-      if (dir < 0 && range(1290, 1420, 1530, 1650, s) > 0.55) continue;
+      if (dir < 0 && range(820, 905, 970, 1060, s) > 0.55) continue;
       if (s < 77 && s > -5 && w < 13 && Math.abs(s - 30) < 28) continue;
-      if (s > 2295 && s < 2425 && w < 11) continue;
+      if (s > 1410 && s < 1525 && w < 11) continue;
       if (w < 10 && Math.abs(s - crossing.center) < 6) continue;
       if (rand() < open * 0.74) continue;
       if (w < 8 && variant === 2) w += 1.55;
@@ -278,7 +278,7 @@ export function buildChunk(start, mat, quality = 1) {
       const w = 5.53 + rand() ** 1.3 * 18;
       const size = Math.min(
         (w - 4.7) * 0.51,
-        (0.32 + rand() ** 2 * 2.55) * (1 + range(920, 1000, 1400, 1480, s))
+        (0.32 + rand() ** 2 * 2.55) * (1 + range(585, 640, 895, 944, s))
       );
       const p = terrain(s, dir * w);
       p.y -= size * 0.32;

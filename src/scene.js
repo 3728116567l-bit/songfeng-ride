@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { route, bend, clamp, mix, smooth, clearing, lake, randomSequence } from './route.js';
+import { length, route, bend, clamp, mix, smooth, clearing, lake, randomSequence } from './route.js';
 import { maxSpeed } from './ride.js';
 import { createCrossing } from './crossing-scene.js';
 import { createLens } from './lens.js';
@@ -78,7 +78,7 @@ export class Scene {
     this.glow = glowTexture();
     this.player = cyclist(this.glow);
     this.rival = cyclist(this.glow, true);
-    this.cars = [vehicle(0, this.glow), vehicle(1, this.glow)];
+    this.cars = [vehicle(0, this.glow)];
     this.pollen = pollen(this.glow);
     this.world.add(this.player.root, this.rival.root, ...this.cars, this.pollen);
     this.handsScene = new T.Scene();
@@ -123,7 +123,7 @@ export class Scene {
     const offset = s - block * span;
     if (this.lastBlock === block + 1 && offset >= 22) return;
     this.loadBlock(block);
-    if (offset < 26 || this.pending || block >= 50) return;
+    if (offset < 26 || this.pending || block >= Math.floor(length / span)) return;
     this.pending = true;
     const warm = () => {
       this.pending = false;
@@ -136,7 +136,7 @@ export class Scene {
     if (this.lastBlock === block) return;
     this.lastBlock = block;
     const low = Math.max(-1, block - 1),
-      high = Math.min(52, block + Math.ceil(this.sight / span) + 1);
+      high = Math.min(Math.floor(length / span) + 5, block + Math.ceil(this.sight / span) + 1);
     for (const [id, obj] of this.blocks) {
       if (id < low || id > high) {
         disposeChunk(obj);
@@ -195,7 +195,7 @@ export class Scene {
     const yaw = first ? heading + ride.lean * 0.022 : mix(p.angle, heading, 0.73) + 0.06 - narrow * 0.025;
     this.camera.position.set(p.x, p.y + 0.005 * bob, p.z);
     this.camera.rotation.set(
-      damp('pitch', pitch * 0.88, 0.12) - (first ? 0.105 : 0.099 + narrow * 0.021),
+      damp('pitch', pitch * (0.88 - 0.26 * smooth(0.02, 0.11, Math.abs(pitch))), 0.18) - (first ? 0.105 : 0.099 + narrow * 0.021),
       -damp('yaw', yaw, 0.06),
       this.still ? 0 : bank * (first ? 0.19 : 0.065) + sway * (first ? 0.0048 : 0.0014),
       'YXZ'

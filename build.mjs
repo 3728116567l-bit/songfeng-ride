@@ -11,6 +11,12 @@ export async function bundle(options = {}) {
     const bytes = await readFile(fontFolder + 'files/barlow-semi-condensed-latin-' + name + '.woff2');
     return 'data:font/woff2;base64,' + bytes.toString('base64');
   };
+  const scripts = JSON.parse(await source('src/prompts.json'));
+  const clips = Object.fromEntries(await Promise.all(Object.keys(scripts).map(async (id) => {
+    const bytes = await readFile('assets/voice/' + id + '.wav');
+    if (bytes.length < 1000 || bytes.toString('ascii', 0, 4) !== 'RIFF') throw new Error('Invalid voice: ' + id);
+    return [id, bytes.toString('base64')];
+  })));
   const [file, styles, normal, bold, italic, threeLic, fontLic, out] = await Promise.all([
     source('src/index.html'),
     Promise.all(['game.css', 'responsive.css', 'panels.css','ride-ui.css'].map((name) => source('src/' + name))),
@@ -23,6 +29,7 @@ export async function bundle(options = {}) {
       entryPoints: ['src/main.js'],
       target: ['chrome100', 'safari16', 'firefox110'],
       bundle: true,
+      define: { __VOICE_ASSETS__: JSON.stringify(clips) },
       minify: true,
       legalComments: 'inline',
       write: false,

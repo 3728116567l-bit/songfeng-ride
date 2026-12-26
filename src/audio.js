@@ -18,33 +18,6 @@ class RideAudio {
       if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     } catch {}
   }
-  completed() {
-    if (!this.cuesEnabled) return;
-    this.unlock();
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const t = ctx.currentTime + 0.012,
-      tone = ctx.createOscillator(),
-      gain = ctx.createGain();
-    tone.frequency.setValueAtTime(659.255, t);
-    tone.frequency.setValueAtTime(987.767, t + 0.121);
-    gain.gain.setValueAtTime(0.0001, t);
-    for (const [v, dt] of [
-      [0.128, 0.012],
-      [0.0001, 0.118],
-      [0.117, 0.136],
-      [0.0001, 0.545],
-    ])
-      gain.gain.exponentialRampToValueAtTime(v, t + dt);
-    tone.connect(gain);
-    gain.connect(ctx.destination);
-    tone.onended = () => {
-      tone.disconnect();
-      gain.disconnect();
-    };
-    tone.start(t);
-    tone.stop(t + 0.56);
-  }
   init() {
     if (this.mix) return;
     this.unlock();

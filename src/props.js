@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { box, line, hoop, bake, group, paint, basic, ball, canvasMap, glow, loft, mesh } from './shapes.js';
-import { route, terrain, bridge, lake, bend, randomSequence } from './route.js';
+import { length, bridgeTowers, waterLevel, route, terrain, bridge, lake, bend, randomSequence } from './route.js';
 
 const black = paint(0x162533),
   dark = paint(0x26434a),
@@ -105,7 +105,7 @@ function lodge(parent, s, offset, scale = 1) {
 }
 function sail(parent, s, offset, scale) {
   const p = route(s, offset);
-  const g = group(parent, [p.x, route(s < 1200 ? 710 : 1980).y - 2.45, p.z]);
+  const g = group(parent, [p.x, waterLevel(s) + 0.05, p.z]);
   g.rotation.y = 0.53;
   g.scale.setScalar(scale);
   ball(g, [0, 0, 0], [2.1, 0.4, 0.68], white);
@@ -185,9 +185,9 @@ export function roadside(start, span) {
       const fence =
         bridgeDeck ||
         (d > 0 && lake(s + 2) > 0.54) ||
-        (d < 0 && s >= 1356 && s <= 1644) ||
+        (d < 0 && s >= 858 && s <= 1060) ||
         (d < 0 && s >= 4 && s < 76) ||
-        (d > 0 && s >= 248 && s < 452);
+        (d > 0 && s >= 174 && s < 292);
       if (fence) {
         const x = d * 4.14;
         const material = bridgeDeck ? steel : wood;
@@ -212,7 +212,7 @@ export function roadside(start, span) {
         box(post, [0, 0.663, 0], [0.13, 0.231, 0.14], black);
         box(post, [0, 0.667, 0.076], [0.082, 0.116, 0.02], d > 0 ? orange : iceBlue);
       }
-      if (s > 2220 && s <= 2400 && s % 12 === 0) {
+      if (s > 1374 && s <= length && s % 12 === 0) {
         const flag = place(group(root), s, 4.6 * d, 0, false);
         line(flag, [0, 0, 0], [0, 3.3, 0], 0.024, steel);
         box(flag, [d * 0.29, 2.45, 0], [0.58, 1.71, 0.023], (s / 12) % 2 ? mint : orange);
@@ -222,40 +222,40 @@ export function roadside(start, span) {
     if (Math.abs(bend(s)) > 0.0095 && s % 12 === 0 && s > 57) chevron(root, s, bend(s) < 0 ? 1 : -1);
   }
   for (const [s, x, text, km] of [
-    [10.6, 4.94, '云杉湖', '2.4 km'],
-    [274, 4.86, '松溪弯道', '慢 行'],
-    [576, 4.77, '环湖公路', '1.8 km'],
-    [978, 4.85, '云杉坡', '坡长 410 m'],
-    [1395, 4.86, '山脊弯道', '下 坡'],
-    [1830, 4.89, '云杉湖桥', '直 行'],
-    [2175, 4.79, '终点', '220 m'],
+    [10.6, 4.94, '云杉湖', '1.5 km'],
+    [186, 4.86, '松溪弯道', '慢 行'],
+    [350, 4.77, '环湖公路', '沿 湖'],
+    [614, 4.85, '云杉坡', '坡长 260 m'],
+    [880, 4.86, '下坡放松', '下 坡'],
+    [1160, 4.89, '云杉湖桥', '直 行'],
+    [1350, 4.79, '终点', '150 m'],
   ])
     if (within(s)) sign(root, s, x, text, km);
   for (const [s, x, size] of [
     [34, -15, 0.9],
-    [241, 12, 1.24],
-    [256, 16, 0.78],
-    [546, -12, 1],
-    [746, -16, 0.9],
-    [986, -19, 1.45],
-    [1370, 14, 1],
-    [1820, -13, 1.5],
-    [2352, 12, 1.12],
+    [161, 12, 1.24],
+    [178, 16, 0.78],
+    [341, -12, 1],
+    [463, -16, 0.9],
+    [630, -19, 1.45],
+    [869, 14, 1],
+    [1154, -13, 1.5],
+    [1462, 12, 1.12],
   ])
     if (within(s)) lodge(root, s, x, size);
-  for (const s of [1955, 2030, 2105]) if (within(s)) bridgeTower(root, s);
+  for (const s of bridgeTowers) if (within(s)) bridgeTower(root, s);
   for (const [s, x] of [
-    [655, 35],
-    [723, 63],
-    [852, 31],
-    [951, 43],
-    [1889, 34],
-    [1990, -51],
-    [2075, 46],
-    [2140, -32],
+    [421, 35],
+    [466, 63],
+    [541, 31],
+    [592, 43],
+    [1192, 34],
+    [1244, -51],
+    [1296, 46],
+    [1334, -32],
   ])
     if (within(s)) sail(root, s, x, 0.86 + rand() * 0.59);
-  if (within(2400)) finishArch(root, 2400);
+  if (within(length)) finishArch(root, length);
   return bake(root, false);
 }
 const iceBlue = basic(0xcfeafc);

@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ball, basic, group, line, loft, paint, tube, canvasMap, bake, mesh } from './shapes.js';
-import { route } from './route.js';
 
 const carbon = paint(0x29323b, 55);
 const rim = paint(0x53616b, 64);
@@ -268,76 +267,18 @@ function computer(g) {
     }
   }
   line(unit, [-0.009, 0.016, 0.061], [0.009, 0.016, 0.061], 0.0014, basic(0x68e9bb));
-  const screen = canvasMap(192, 256, () => {});
-  const ctx = screen.image.getContext('2d');
-  let last = -100;
-  const update = (ride) => {
-    const s = ride.s;
-    if (Math.abs(s - last) < 0.55) return;
-    last = s;
-    const p = route(s);
-    ctx.fillStyle = '#162e39';
+  const screen = canvasMap(192, 256, (ctx) => {
+    ctx.fillStyle = '#112028';
     ctx.fillRect(0, 0, 192, 256);
-    ctx.strokeStyle = '#2c5058';
-    ctx.lineWidth = 2;
-    for (let i = -1; i < 9; i++) {
-      const y = i * 38 + ((s * 2.5) % 38);
-      ctx.beginPath();
-      ctx.moveTo(i * 38, 0);
-      ctx.lineTo(i * 38 - 53, 256);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(192, y + 32);
-      ctx.stroke();
-    }
-    const pathAt = (ahead, side = 0) => {
-      const q = route(s + ahead, side);
-      const lateral = (q.x - p.x) * Math.cos(p.angle) + (q.z - p.z) * Math.sin(p.angle);
-      return [96 + Math.tanh(lateral * 0.1) * 74, 168 - ahead * 2.5];
-    };
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (let distance = -40; distance < 74; distance += 2) ctx.lineTo(...pathAt(distance));
-    ctx.strokeStyle = '#0e1c29';
-    ctx.lineWidth = 34;
-    ctx.stroke();
-    ctx.strokeStyle = '#50ebc0';
-    ctx.lineWidth = 13;
-    ctx.stroke();
-    const target = ride.target();
-    if (target && target.s - s < 63) {
-      ctx.fillStyle = target.icon === 'car' ? '#ffa559' : '#60cdff';
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(...pathAt(target.s - s, target.side), 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#fff';
-    ctx.strokeStyle = '#0f323e';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(96, 121);
-    ctx.lineTo(69, 188);
-    ctx.lineTo(96, 176);
-    ctx.lineTo(123, 188);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.fill();
     const glare = ctx.createLinearGradient(0, 0, 142, 240);
     glare.addColorStop(0, 'rgba(206,234,255,.32)');
     glare.addColorStop(0.44, 'rgba(206,234,255,.07)');
     glare.addColorStop(0.45, 'rgba(206,234,255,0)');
     ctx.fillStyle = glare;
     ctx.fillRect(0, 0, 192, 256);
-    screen.needsUpdate = true;
-  };
+  });
   const display = mesh(unit, new T.PlaneGeometry(0.083, 0.109), new T.MeshBasicMaterial({ map: screen }), [0, 0.0165, -0.003]);
   display.rotation.x = -Math.PI / 2;
-  return update;
 }
 
 // A separate close camera keeps the grip and wrist proportions stable on narrow screens.
@@ -358,12 +299,11 @@ export function cockpit() {
     hand(g, d);
   }
   line(g, [0, -0.114, -0.441], [0, -0.073, -0.512], 0.014, rim, 0.017);
-  const updateScreen = computer(g);
+  computer(g);
   bake(g, false);
   const levers = [brakeLever(-1), brakeLever(1)];
   g.add(...levers);
   g.userData.update = (ride, brake) => {
-    updateScreen(ride);
     for (const lever of levers) lever.rotation.x = -brake * 0.24;
   };
   return g;

@@ -1,5 +1,5 @@
 import {
-  route,
+  route, length, bridgeTowers,
   terrain,
   groundHeight,
   clamp,
@@ -18,16 +18,15 @@ import riderURL from '../assets/cyclist.webp';
 import rivalURL from '../assets/rival.webp';
 import barsURL from '../assets/cockpit.webp';
 import carURL from '../assets/orange.webp';
-import vanURL from '../assets/blue.webp';
 
 const marks = [
   [11, '云杉湖'],
-  [274, '松溪弯道'],
-  [576, '环湖公路'],
-  [978, '云杉坡'],
-  [1395, '山脊弯道'],
-  [1830, '云杉湖桥'],
-  [2175, '终点 220 m'],
+  [186, '松溪弯道'],
+  [350, '环湖公路'],
+  [614, '云杉坡'],
+  [880, '下坡放松'],
+  [1160, '云杉湖桥'],
+  [1350, '终点 150 m'],
 ];
 function asphaltPattern(ctx) {
   const canvas = document.createElement('canvas');
@@ -101,13 +100,13 @@ async function readSprite(url) {
 // Perspective scan strips follow the same centreline and physics on devices without WebGL 2.
 export class CanvasScene {
   static async create(canvas, images) {
-    const items = await Promise.all([riderURL, rivalURL, barsURL, carURL, vanURL].map(readSprite));
+    const items = await Promise.all([riderURL, rivalURL, barsURL, carURL].map(readSprite));
     return new CanvasScene(canvas, images, items);
   }
   constructor(canvas, images, items) {
     this.canvas = canvas;
     this.images = images;
-    [this.rider, this.rival, this.bars, this.orange, this.blue] = items;
+    [this.rider, this.rival, this.bars, this.orange] = items;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.grain = asphaltPattern(this.ctx);
     this.signs = signs.map((sign) => ({ ...sign, face: signFace(sign.type) }));
@@ -149,7 +148,7 @@ export class CanvasScene {
     const x = (right.x - left.x) / 8.3;
     const bottom = p.y;
     const center = p.x;
-    const pass = s >= 610 && s < 988;
+    const pass = s >= 380 && s < 630;
     return { s, center, x, bottom, left, right, p, pass };
   }
   drawStrip(a, b) {
@@ -317,8 +316,8 @@ export class CanvasScene {
   }
   landmark(s) {
     const c = this.ctx;
-    const isFinish = s === 2400;
-    const isTower = [1955, 2030, 2105].includes(s);
+    const isFinish = s === length;
+    const isTower = bridgeTowers.includes(s);
     if (isFinish || isTower) {
       const p = this.project(s),
         k = p.scale,
@@ -452,7 +451,7 @@ export class CanvasScene {
       for (const car of ride.cars) {
         if (Math.round(car.s) !== z) continue;
         const p = this.project(car.s, -1.85);
-        const img = car.index === 0 ? this.orange : this.blue;
+        const img = this.orange;
         const width = 2.99 * p.scale,
           height = (width * img.height) / img.width;
         c.drawImage(img, p.x - width * 0.5, p.y - height * 0.87, width, height);

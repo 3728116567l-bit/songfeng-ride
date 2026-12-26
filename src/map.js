@@ -1,6 +1,6 @@
 import { route, stages, length, randomSequence } from './route.js';
 
-const samples = Array.from({ length: 481 }, (_, i) => route(i * 5));
+const samples = Array.from({ length: length / 5 + 1 }, (_, i) => route(i * 5));
 const west = Math.min(...samples.map((p) => p.x));
 const east = Math.max(...samples.map((p) => p.x));
 const originZ = samples[0].z;

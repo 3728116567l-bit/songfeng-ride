@@ -1,3 +1,4 @@
+import { CoachVoice } from './voice.js';
 import { loadLandscape } from './textures.js';
 import { Scene } from './scene.js';
 import { CanvasScene } from './canvas-scene.js';
@@ -25,6 +26,7 @@ class Game {
     this.scene = scene;
     this.hud = hud;
     this.audio = new RideAudio();
+    this.voice = new CoachVoice(this.audio, text => this.hud.toast(text, 'volume'));
     this.panels = new Panels(this);
     this.pressed = new Map();
     this.clock = 0;
@@ -42,9 +44,7 @@ class Game {
   reset(selected = null) {
     this.release();
     this.ride = new Ride(selected);
-    this.confirmed = new Set();
-    this.finishing = false;
-    clearTimeout(this.endTimer);
+    this.voice.reset();
     this.clock = 0;
     this.previous = 0;
     this.refresh = true;
@@ -56,7 +56,7 @@ class Game {
     document.activeElement?.blur();
     this.audio.unlock();
     this.ride.start();
-    this.audio.ding('start');
+    this.notifications();
     this.hud.paint(this.ride);
     this.previous = performance.now();
     this.refresh = true;
@@ -64,6 +64,7 @@ class Game {
   resume() {
     this.audio.unlock();
     this.ride.start();
+    this.voice.resume(this.ride);
     this.previous = performance.now();
     this.hud.paint(this.ride);
     this.refresh = true;
@@ -118,8 +119,8 @@ class Game {
   }
   inputs() {
     el('start').onclick = () => this.start();
-    el('mapButton').onclick = () => !this.finishing && this.panels.show('map');
-    // Only the map, the progress header and the start control are clickable UI on the road.
+    el('choose').onclick = () => this.panels.show('map');
+    el('help').onclick = () => this.panels.show('help');
     const surface = el('game'),
       course = el('course');
     course.setAttribute('aria-label', '骑行进度与暂停');
@@ -128,7 +129,7 @@ class Game {
     });
     let gesture = null,
       lastTap = -1000;
-    const blocked = (e) => this.panels.current || e.target.closest('button,#course,#overlay,#coach');
+    const blocked = (e) => this.panels.current || e.target.closest('button,#course,#overlay,#launch');
     surface.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' || blocked(e) || !e.isPrimary) return;
       gesture = { x: e.clientX, y: e.clientY, id: e.pointerId, action: '', start: performance.now() };
@@ -183,7 +184,7 @@ class Game {
     );
 
     window.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || this.finishing) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (this.panels.current) {
         if (!e.repeat) this.panels.key(e);
         else if (e.code === 'Space') e.preventDefault();
@@ -195,12 +196,13 @@ class Game {
         if (!e.repeat) this.press(keys[code], code);
         return;
       }
-      if (!['Space', 'KeyV', 'KeyC', 'KeyH', 'KeyM', 'KeyF', 'Escape', 'KeyP', 'KeyB'].includes(code)) return;
+      if (!['Space', 'KeyV', 'KeyC', 'KeyH', 'KeyM', 'KeyF', 'Escape', 'KeyP', 'KeyR', 'KeyB'].includes(code)) return;
       e.preventDefault();
       if (e.repeat) return;
       if (code === 'Space' || code === 'KeyP') this.pause();
       if (code === 'Escape' && this.ride.mode === 'riding' && !document.fullscreenElement) this.pause();
       if (code === 'KeyV' || code === 'KeyC') this.camera();
+      if (code === 'KeyR' && this.ride.mode === 'riding') this.voice.play(this.ride, this.voice.last);
       if (code === 'KeyH') this.panels.show('help');
       if (code === 'KeyM') this.panels.show('map');
       if (code === 'KeyF') this.fullscreen();
@@ -220,31 +222,22 @@ class Game {
     window.addEventListener('resize', () => {
       this.scene.resize();
       this.panels.redraw();
-      this.hud.map.draw(this.ride, this.ride.practice, true);
       this.refresh = true;
     });
   }
   notifications() {
     const ride = this.ride;
     for (const event of ride.events.splice(0)) {
-      if (event.type === 'success' || event.type === 'notice') {
-        if (this.confirmed.has(event.key)) continue;
-        this.confirmed.add(event.key);
-        if (event.type === 'success') this.audio.completed();
-        this.hud.result(ride, event);
-        this.hud.paint(ride);
+      if (event.type === 'prompt') {
+        this.voice.play(ride, event.id);
+      } else if (event.type === 'success' && ride.mode === 'riding') {
+        this.voice.play(ride, event.key + 'Ok', true);
       } else if (event.type === 'finish') {
         this.audio.update(ride);
-        this.finishing = true;
-        const show = () => {
-          this.finishing = false;
-          this.hud.feedback = null;
-          this.hud.paint(ride);
-          this.panels.show('report');
-        };
-        if (this.hud.feedback) this.endTimer = setTimeout(show, 2150);
-        else show();
-      } else this.audio.ding(event.type);
+        this.hud.paint(ride);
+        this.voice.play(ride, ride.practice === null ? 'finish' : 'practiceEnd');
+        this.panels.show('report');
+      }
     }
   }
   tick(now) {
@@ -283,7 +276,6 @@ class Game {
     if (idle) this.clock += Math.min(raw, 0.1);
     if (this.refresh || riding || (idle && now - this.lastRender > 100)) {
       this.scene.render(this.ride, this.view, this.clock);
-      this.hud.marker(this.ride, this.scene);
       this.lastRender = now;
       this.refresh = false;
     }

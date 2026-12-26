@@ -1,24 +1,16 @@
-import { length, stages, stageAt, gradient, clamp, mix, smooth, distanceText, clock } from './route.js';
+import { length, stages, stageAt, gradient, clamp, mix, smooth, sprintAt } from './route.js';
 import { crossing, yieldToWalker } from './crossing.js';
 
 export const maxSpeed = 40;
 const encounters = [
-  { start: 300, distance: 128, speed: 31, limit: 18, name: '橙色旅行车', key: 'carA' },
-  { start: 444, distance: 142, speed: 37, limit: 16, name: '蓝色小巴', key: 'carB' },
+  { distance: 154, speed: 31, limit: 18, name: '橙色旅行车', key: 'carA' },
 ];
 const cues = [
-  ['warm', '林道巡航'],
-  ['walk', '行人过街'],
-  ['carA', '林间会车'],
-  ['carB', '窄弯慢行'],
-  ['pass', '湖畔超车'],
-  ['climb', '稳频爬坡'],
-  ['recover', '滑行恢复'],
-  ['turn', '弯前减速'],
-  ['energy', '桥上巡航'],
-  ['sprint', '终点冲刺'],
+  ['warm', '起步巡航'], ['walk', '行人过街'], ['carA', '松溪会车'],
+  ['pass', '湖畔超车'], ['climb', '稳频爬坡'], ['recover', '下坡放松'],
+  ['energy', '桥上巡航'], ['sprint', '终点冲刺'],
 ];
-const groups = [['warm', 'walk'], ['carA', 'carB'], ['pass'], ['climb'], ['recover', 'turn'], ['energy', 'sprint']];
+const groups = [['warm', 'walk'], ['carA'], ['pass'], ['climb'], ['recover'], ['energy', 'sprint']];
 
 class Ride {
   constructor(pick = null) {
@@ -52,6 +44,11 @@ class Ride {
     this.steer = 0;
     this.lean = 0;
     this.events = [];
+    this.timeline = [];
+    this.task = null;
+    this.assisted = false;
+    this.drive = 0;
+    this.lastSteer = 0;
     this.done = {};
     this.hold = {};
     this.cars = [];
@@ -69,6 +66,9 @@ class Ride {
       cadence: this.rpm,
       heart: this.bpm,
       energy: this.kcal,
+      task: this.task || groups[this.stage][0],
+      grade: gradient(this.s),
+      assist: this.assisted,
     });
   }
   get distance() {
@@ -93,11 +93,40 @@ class Ride {
   get successes() {
     return this.currentCues.filter(([key]) => this.done[key]).length;
   }
+  log(event, detail = '', task = this.task) {
+    this.timeline.push({ event, detail, task, time: this.seconds, s: this.s,
+      speed: this.speed, cadence: this.rpm, heart: this.bpm, energy: this.kcal, grade: gradient(this.s) });
+  }
+  prompt(id) {
+    this.events.push({ type: 'prompt', id });
+    this.log('语音触发', id);
+  }
+  beginTask(key) {
+    this.closeTask();
+    this.task = key;
+    this.log('任务开始');
+    this.prompt(key === 'pass' && this.practice === 2 ? 'passPractice' : key);
+  }
+  closeTask() {
+    if (this.task && this.done[this.task] === undefined) this.fire(this.task, false, '本段结束');
+  }
   enterStage() {
     this.stageTime = 0;
     if (this.stage === 1) this.spawnCar(0);
-    if (this.stage === 2) this.rival = { s: this.s + 25, speed: 20, crank: 0.75, side: 2.48 };
+    if (this.stage === 2) this.rival = { s: this.s + 32, speed: 20, crank: 0.75, side: 2.48 };
     if (this.stage === 5) this.bridgeCalories = this.kcal;
+    if (this.mode === 'riding') this.startStageTask();
+  }
+  startStageTask() {
+    this.beginTask(groups[this.stage][0]);
+    if (this.stage === 4) {
+      const recent = this.history.filter((r) => r.time > this.seconds - 5);
+      this.entryHeart = recent.length ? recent.reduce((sum, r) => sum + r.heart, 0) / recent.length : this.bpm;
+      this.recoveryGoal = Math.max(80, this.entryHeart - 5);
+      this.entrySpeed = this.speed;
+      this.reducedEffort = false;
+      this.log('恢复目标', this.recoveryGoal.toFixed(1));
+    }
   }
   spawnCar(index) {
     const info = encounters[index];
@@ -110,11 +139,16 @@ class Ride {
         this.bpm = 151;
         this.history[0].heart = this.bpm;
       }
+      this.startStageTask();
     }
+    if (this.mode === 'paused') this.log('继续骑行');
     if (this.mode !== 'finished') this.mode = 'riding';
   }
   pause() {
-    if (this.mode === 'riding') this.mode = 'paused';
+    if (this.mode === 'riding') {
+      this.log('暂停');
+      this.mode = 'paused';
+    }
     this.impulse = 0;
   }
   // Brief taps between frames and wheel steps work like short key holds.
@@ -126,6 +160,12 @@ class Ride {
     const drive = input.drive || Math.sign(this.impulse);
     this.impulse = input.drive ? 0 : drive * Math.max(0, Math.abs(this.impulse) - dt);
     let effort = clamp(drive, 0, 1);
+    const steer = input.steer || 0;
+    if (drive !== this.drive || steer !== this.lastSteer) {
+      this.drive = drive;
+      this.lastSteer = steer;
+      this.log('输入变化', '踩踏 ' + drive + ' / 转向 ' + steer);
+    }
     this.braking = drive < 0;
     this.grade = gradient(this.s);
     const up = Math.max(this.grade, 0);
@@ -139,7 +179,10 @@ class Ride {
     const thrust = effort * (6.6 - 0.065 * this.speed + 0.055 * down);
     const acceleration = thrust - resistance - (this.braking ? 5.9 : 0);
     const nextSpeed = clamp(this.speed + acceleration * dt, 0, maxSpeed);
+    const previousAssist = this.assisted;
+    this.assisted = false;
     this.speed = yieldToWalker(this, nextSpeed, dt);
+    if (this.assisted !== previousAssist) this.log(this.assisted ? '辅助刹车开始' : '辅助刹车结束');
     if (this.braking) effort = 0;
 
     // A freewheel decouples crank motion from the rotating wheels.
@@ -172,12 +215,13 @@ class Ride {
   fire(key, success, label) {
     if (this.done[key] !== undefined) return;
     this.done[key] = success;
+    this.log(success ? '任务达成' : '任务未达成', label, key);
     this.events.push({ type: success ? 'success' : 'notice', label, key });
   }
   sustain(key, valid, dt, goal, label) {
     if (this.done[key]) return;
     this.hold[key] = valid ? (this.hold[key] || 0) + dt : 0;
-    if (this.hold[key] >= goal) this.fire(key, true, label);
+    if (this.hold[key] + 1e-9 >= goal) this.fire(key, true, label);
   }
   tick(dt, input = {}) {
     if (this.mode !== 'riding') return;
@@ -194,10 +238,7 @@ class Ride {
     const metresPerSecond = (previousSpeed + this.speed) / 2 / 3.6;
     this.s = Math.min(this.to, this.s + metresPerSecond * dt);
     if (previous <= crossing.stop && this.walk < 1) this.s = Math.min(this.s, crossing.stop);
-    if (this.seconds >= this.nextSample && this.s < this.to) {
-      this.record();
-      this.nextSample++;
-    }
+    this.grade = gradient(this.s);
     const nextStage = stageAt(this.s);
     if (this.stage !== nextStage && this.s < this.to) {
       this.stage = nextStage;
@@ -206,63 +247,70 @@ class Ride {
     }
     this.updateEncounters(dt, previous);
     this.updatePosition(dt, input.steer || 0);
+    if (this.seconds >= this.nextSample && this.s < this.to) {
+      this.record();
+      this.nextSample++;
+    }
     if (this.s >= this.to) {
+      this.closeTask();
       this.mode = 'finished';
       this.record();
       this.events.push({ type: 'finish', label: '抵达终点' });
     }
   }
   updateEncounters(dt, previous) {
+    const speed = Number(this.speed.toFixed(1));
     if (this.stage === 0) {
-      if (this.s < crossing.firstSight)
-        this.sustain('warm', this.speed > 0, dt, 6, '已连续骑行 6 秒，留意前方路况。');
+      if (this.s < crossing.firstSight) {
+        this.sustain('warm', speed >= 18 && speed <= 25, dt, 4, '稳定巡航 4 秒');
+      } else if (this.task === 'warm') this.beginTask('walk');
       if (previous < crossing.exit && this.s >= crossing.exit) {
         const passed = !this.overLimit && this.walk === 1;
-        this.fire('walk', passed, passed ? '已减速礼让，安全通过斑马线。' : '过街时车速偏高，下次请提前减速。');
+        this.fire('walk', passed, passed ? '安全礼让行人' : '过街前未及时减速');
       }
     }
-    if (previous < encounters[1].start && this.s >= encounters[1].start && this.stage === 1) this.spawnCar(1);
     for (const car of this.cars) {
       car.s -= (dt * car.speed) / 3.6;
       if (!car.passed && car.s <= this.s) {
         car.passed = true;
-        const ok = Number(this.speed.toFixed(1)) < car.limit;
-        const passed = car.index === 0 ? '第一辆车已通过，留意下个弯口' : '会车顺利，恢复巡航速度';
-        this.fire(car.key, ok, ok ? passed : '来车已通过，下个弯提前减速');
+        this.fire(car.key, speed < car.limit, '会车时速 ' + speed);
       }
     }
     this.cars = this.cars.filter((car) => car.s > this.s - 32);
     if (this.rival) {
       const rider = this.rival;
       const gap = rider.s - this.s;
-      const pace = 20 * (1 - smooth(38, 58, gap)) * (1 - smooth(963, 993, rider.s));
+      const pace = 20 * (1 - smooth(38, 58, gap)) * (1 - smooth(604, 634, rider.s));
       rider.speed = mix(rider.speed, pace, 1 - Math.exp(-dt));
       rider.s += (rider.speed * dt) / 3.6;
       rider.crank = (rider.crank + dt * rider.speed * 0.36) % (2 * Math.PI);
-      if (this.stage === 2 && this.s - rider.s >= 3 && this.speed > rider.speed)
-        this.fire('pass', true, '已超过蓝衣骑手，前方道路畅通。');
-      if ((this.done.pass && gap < -38) || this.s >= 1000) this.rival = null;
+      if (this.stage === 2 && this.s - rider.s >= 3 && speed >= 23 && this.speed > rider.speed)
+        this.fire('pass', true, '已领先至少 3 米');
+      if ((this.done.pass && gap < -38) || this.s >= stages[2].end) this.rival = null;
     }
     if (this.stage === 3)
-      this.sustain('climb', this.rpm >= 35, dt, 10, '踏频很稳，保持节奏就能登顶');
+      this.sustain('climb', Math.round(this.rpm) >= 35, dt, 10, '踏频稳定 10 秒');
     if (this.stage === 4) {
-      if (this.s < 1650)
-        this.sustain('recover', this.bpm <= 140.49 && this.speed >= 6, dt, 5, '心率已回落，留意前方弯道');
-      else this.sustain('turn', this.speed <= 22.05 && this.speed >= 6, dt, 6, '弯道已过，准备进入湖区');
+      // A grade change alone must not pass the task while the rider holds full power.
+      if (this.drive <= 0 && this.speed >= 6 &&
+          (this.entrySpeed < 8 || this.speed <= this.entrySpeed - 2)) this.reducedEffort = true;
+      const relaxed = this.reducedEffort && this.speed >= 6 && this.bpm <= this.recoveryGoal;
+      this.sustain('recover', relaxed, dt, 5, '心率达到恢复目标并稳定 5 秒');
+      if (!this.done.recover && !this.reminded && this.stageTime >= 16 && this.s < 1125) {
+        this.reminded = true;
+        this.prompt('breathe');
+      }
     }
     if (this.stage === 5) {
-      if (this.s < 2140 && this.kcal - this.bridgeCalories >= 6)
-        this.fire('energy', true, '桥上巡航达标，准备最后一程');
-      if (this.s >= 2180 && this.sprintStart === null) {
+      if (previous < sprintAt && this.kcal - this.bridgeCalories >= 3)
+        this.fire('energy', true, '过桥增加 3 千卡');
+      if (this.s >= sprintAt && this.sprintStart === null) {
         this.sprintStart = this.seconds;
-        this.events.push({ type: 'stage', label: '最后 220 米' });
+        this.beginTask('sprint');
       }
       if (this.s >= length) {
-        this.fire(
-          'sprint',
-          this.seconds - this.sprintStart <= 30,
-          '最后 220 米用时 ' + (this.seconds - this.sprintStart).toFixed(1) + ' 秒',
-        );
+        const elapsed = this.seconds - this.sprintStart;
+        this.fire('sprint', elapsed <= 25, '最后 150 米用时 ' + elapsed.toFixed(1) + ' 秒');
       }
     }
   }
@@ -283,210 +331,9 @@ class Ride {
     this.lean = mix(this.lean, delta, 1 - Math.exp(-dt * 5));
     this.offset += delta * (1 - Math.exp(-dt * 2.4)) * smooth(0, 4, this.speed);
   }
-  target() {
-    const car = this.cars.find((item) => !item.passed);
-    if (car) return { icon: 'car', s: car.s, side: -1.83, height: car.index ? 2.22 : 1.86 };
-    if (this.rival && !this.done.pass && this.rival.s > this.s) {
-      return { icon: 'bike', s: this.rival.s, side: this.rival.side, height: 1.88 };
-    }
-    return null;
-  }
   get atCrossing() {
     return this.stage === 0 && this.s >= crossing.firstSight && this.s < crossing.exit;
   }
-  guide() {
-    const ahead = stages[this.stage].end - this.s;
-    const progress = (key, seconds) => clamp((this.hold[key] || 0) / seconds, 0, 1);
-    const held = (key, seconds) =>
-      Math.min(seconds, Math.floor(this.hold[key] || 0)) + ' / ' + seconds + ' 秒';
-    const msg = (icon, title, text, metric, footer = '', value = 0, good = false) => ({
-      icon,
-      title,
-      text,
-      metric,
-      footer,
-      value,
-      good,
-    });
-    const cruise = (title, detail) =>
-      msg(
-        'route',
-        title,
-        detail,
-        'distance',
-        '距路段终点 ' + distanceText(ahead),
-        1 - ahead / (stages[this.stage].end - stages[this.stage].start),
-        true,
-      );
-    if (this.atCrossing) {
-      const remaining = crossing.center - this.s;
-      const limit = '限速 **' + crossing.limit + ' km/h**。';
-      let hint = '前方有行人，' + limit;
-      if (this.walk === 1) hint = '行人已通过，' + limit;
-      else if (this.walk > 0) hint = this.speed > 0 ? '请礼让行人，' + limit : '请稍候，等行人通过。';
-      return msg(
-        'walk',
-        '行人过街',
-        hint,
-        'speed',
-        this.s < crossing.stripeStart ? '距斑马线 ' + distanceText(remaining) : '正在通过斑马线',
-        (this.s - crossing.firstSight) / (crossing.exit - crossing.firstSight),
-      );
-    }
-    if (this.speed === 0 && this.mode === 'riding')
-      return msg('speed', this.distance ? '继续骑行' : '准备起步', '轻踩踏板，沿公路向前骑行。', 'speed');
-    switch (this.stage) {
-      case 0:
-        if (ahead <= 48)
-          return msg(
-            'car',
-            '前方进入窄弯',
-            '**' + distanceText(ahead) + '** 后会车，提前减速至 **18 km/h** 以下。',
-            'speed',
-            '即将进入松溪弯道',
-            1 - ahead / 48,
-          );
-        if (this.done.warm) return cruise('林道巡航', '沿着青色箭头通过弯道，下一段会有车辆迎面驶来。');
-        return msg(
-          'speed',
-          '林间热身',
-          '沿林道连续骑行 **6 秒**，让双腿热起来。',
-          'speed',
-          held('warm', 6),
-          progress('warm', 6),
-        );
-      case 1: {
-        const car = this.cars.find((c) => !c.passed);
-        if (car)
-          return msg(
-            'car',
-            '前方来车',
-            '一辆' + car.name + '正迎面驶来，靠右减速至 **' + car.limit + ' km/h** 以下。',
-            'speed',
-            '相距 ' + distanceText(car.s - this.s),
-            1 - (car.s - this.s) / car.distance,
-          );
-        if (this.s < 444)
-          return msg(
-            'car',
-            '注意下一个弯口',
-            '前方还有一处窄弯，请减速至 **16 km/h** 以下。',
-            'speed',
-            '距弯口 ' + distanceText(444 - this.s),
-            1 - (444 - this.s) / 144,
-          );
-        return cruise('会车路段已通过', '视野开阔了，沿湖岸继续前进。');
-      }
-      case 2: {
-        if (this.done.pass) return cruise('顺着湖岸巡航', '你已经超过了蓝衣骑手。前方即将爬坡，留些体力。');
-        const gap = (this.rival?.s ?? this.s - 40) - this.s;
-        if (gap <= 0)
-          return msg(
-            'bike',
-            '拉开车距',
-            '继续向前，和骑友拉开 **3 米** 车距。',
-            'speed',
-            '领先 ' + distanceText(-gap),
-            clamp(-gap / 3, 0, 1),
-          );
-        return msg(
-          'bike',
-          '追上蓝衣骑手',
-          this.rival.speed >= 0.5
-            ? '前方骑友的速度是 **' + Math.round(this.rival.speed) + ' km/h**，加速从左侧超过他。'
-            : '前方骑友正在等你，加速从左侧超过他。',
-          'speed',
-          '相距 ' + distanceText(gap),
-          clamp(1 - gap / 28, 0, 1),
-        );
-      }
-      case 3:
-        if (this.done.climb && Math.round(this.bpm) > 150)
-          return msg(
-            'heart',
-            '调整呼吸',
-            '坡顶就在前面，稍微松一点，让心率回落到 **150 bpm** 以内。',
-            'heart',
-            '距坡顶 ' + distanceText(ahead),
-            1 - ahead / 410,
-          );
-        if (this.done.climb)
-          return cruise(
-            '稳稳登顶',
-            '保持均匀踩踏。距离山脊还有 **' + distanceText(ahead) + '**，下坡后放松双腿。',
-          );
-        return msg(
-          'cadence',
-          '稳住踏频',
-          '坡度正在增加，保持连续踩踏 **10 秒**，别让踏频掉下来。',
-          'cadence',
-          held('climb', 10),
-          progress('climb', 10),
-        );
-      case 4:
-        if (this.s < 1650 && !this.done.recover)
-          return msg(
-            'heart',
-            '下坡放松',
-            '借着下坡放轻踩踏，让心率回到 **140 bpm** 以内，保持 **5 秒**。',
-            'heart',
-            held('recover', 5),
-            progress('recover', 5),
-          );
-        if (this.s < 1650)
-          return msg(
-            'wind',
-            '顺坡滑行',
-            '呼吸平稳了。距下个急弯还有 **' + distanceText(1650 - this.s) + '**，准备减速。',
-            'distance',
-            '前方连续弯道',
-            1 - (1650 - this.s) / 240,
-          );
-        if (!this.done.turn)
-          return msg(
-            'turn',
-            '前方急弯',
-            '弯心就在前方，减速至 **22 km/h** 以内，平稳骑过 **6 秒**。',
-            'speed',
-            held('turn', 6),
-            progress('turn', 6),
-          );
-        return cruise('沿山脊下行', '远处就是跨湖大桥，直道上再提速。');
-      default: {
-        if (this.s < 2140 && !this.done.energy) {
-          const gain = this.kcal - this.bridgeCalories;
-          return msg(
-            'fire',
-            '迎风过桥',
-            '顶着湖风持续踩踏，在离开长桥前再消耗 **6 kcal**。',
-            'calories',
-            '本段 +' + gain.toFixed(1) + ' / 6 kcal',
-            gain / 6,
-          );
-        }
-        if (this.s < 2180)
-          return msg(
-            'flag',
-            '准备冲线',
-            '还有 **' + distanceText(2180 - this.s) + '** 进入计时段，提前加速，准备冲线。',
-            'speed',
-            '终点拱门就在前方',
-            clamp(1 - (2180 - this.s) / 320, 0, 1),
-          );
-        const remaining = 30 - (this.seconds - this.sprintStart);
-        if (remaining <= 0)
-          return cruise('穿过终点拱门', '保持自己的节奏，最后 **' + distanceText(ahead) + '** 就到终点。');
-        return msg(
-          'flag',
-          '最后的直道',
-          '还剩 **' + distanceText(ahead) + '**，倒计时结束前穿过终点拱门。',
-          'time',
-          '剩余 ' + clock(Math.ceil(remaining)),
-          remaining / 30,
-        );
-      }
-    }
-  }
 }
 
-export { encounters, cues, Ride };
+export { encounters, cues, groups, Ride };

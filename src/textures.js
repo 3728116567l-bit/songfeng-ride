@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { crossing } from './crossing.js';
-import { randomSequence, clamp } from './route.js';
+import { randomSequence, clamp, length } from './route.js';
 import panoramaURL from '../assets/alpine.webp';
 import spruceURL from '../assets/spruce.webp';
 import understoryURL from '../assets/understory.webp';
@@ -191,7 +191,7 @@ const road = `
     float edge=softLine(x-3.68,.065);
     float nearCrossing=s-${crossing.center.toFixed(1)};
     float centre=softLine(x-.122,.052)*smoothstep(2.6,2.7,abs(nearCrossing));
-    float passing=smoothstep(604.,636.,s)*(1.-smoothstep(946.,985.,s));
+    float passing=smoothstep(375.,396.,s)*(1.-smoothstep(600.,630.,s));
     float dash=1.-smoothstep(3.6,3.7,mod(s,6.4));
     if(vUV.x>0.) centre*=mix(1.,dash,passing);
     vec3 yellow=mix(vec3(.9,.59,.125),vec3(1.,.76,.24),light);
@@ -226,7 +226,7 @@ const road = `
       vec2 shade=vec2((vUV.x-uWalker-.2)*1.7,(nearCrossing+.06)*4.3);
       col*=1.-.5*exp(-dot(shade,shade));
     }
-    if(abs(s-2400.)<1. && x<3.62) {
+    if(abs(s-${length.toFixed(1)})<1. && x<3.62) {
       float check=mod(floor((vUV.x+4.)*2.)+floor((s+1.)*2.),2.);
       col=mix(col,mix(vec3(.095,.15,.18),vec3(.96,.98,.97),check),.88);
     }

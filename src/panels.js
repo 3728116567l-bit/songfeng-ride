@@ -1,3 +1,4 @@
+import { saveLog } from './recorder.js';
 import { el } from './hud.js';
 import { RouteMap, elevation } from './map.js';
 import { stages, clock, twoDigits } from './route.js';
@@ -28,11 +29,11 @@ function instructions(audio) {
     head('骑行说明', 'help') +
     '<div class="tip">踩踏时提速，放松双腿后自然滑行。上坡时保持节奏，过弯和会车时提前减速。</div>' +
     '<p class="note">林间路口有行人过街。靠近斑马线前请把车速降到 15 km/h 以内，等行人通过再慢行。行人还在路上时，车辆会辅助刹停。</p>' +
-    '<p class="note">心率为游戏模拟值，热量由模拟功率估算。</p>' +
+    '<p class="note">心率为游戏模拟值，热量由模拟功率估算。任务以普通话播报，按 R 重听。<br>W 加速，S 刹车，A / D 转向，V 切换视角，空格暂停，M 分段体验，B 环境音。</p>' +
     '<div class="dialog-actions">' +
     button(
       'chime',
-      audio.cuesEnabled ? '任务音效 · 开' : '任务音效 · 关',
+      audio.cuesEnabled ? '任务语音 · 开' : '任务语音 · 关',
       audio.cuesEnabled ? 'volume' : 'mute',
     ) +
     button('close', '知道了', 'check', 'primary') +
@@ -56,18 +57,19 @@ function pauseView(ride) {
     button('map', '路线总览', 'map') +
     button('help', '骑行说明', 'help') +
     button('restart', '重新出发', 'restart') +
+    button('export', '导出 CSV', 'route') +
     '</div>'
   );
 }
 function routeView(ride, selected) {
   const st = selected !== null ? stages[selected] : null;
-  const description = st ? st.detail : '从林道出发，经过湖岸、山脊和长桥，骑完全程。';
+  const description = st ? st.detail : '从林道出发，经过湖岸、长坡和跨湖大桥，骑完全程。';
   return (
     head('路线总览', 'map') +
-    '<div class="map-layout"><div class="profile-panel"><div class="chart-label"><b>云杉湖山道</b><span>全长 2.40 km</span></div>' +
+    '<div class="map-layout"><div class="profile-panel"><div class="chart-label"><b>云杉湖山道</b><span>全长 1.50 km</span></div>' +
     '<canvas id="bigmap" aria-label="全程线路图"></canvas>' +
-    '<div class="chart-label"><b>海拔起伏</b><span>最高坡度 +10.8%</span></div><canvas id="heightmap" aria-label="全程海拔变化"></canvas>' +
-    '<div class="ends"><span>起点</span><span>1.20 km</span><span>2.40 km</span></div></div>' +
+    '<div class="chart-label"><b>海拔起伏</b><span>上坡 +13% · 下坡 −12.5%</span></div><canvas id="heightmap" aria-label="全程海拔变化"></canvas>' +
+    '<div class="ends"><span>起点</span><span>0.75 km</span><span>1.50 km</span></div></div>' +
     '<div class="stages-select">' +
     '<button class="stage-row all-ride ' +
     (selected === null ? 'selected' : '') +
@@ -75,7 +77,7 @@ function routeView(ride, selected) {
     (selected === null) +
     '">' +
     icon('route') +
-    '<b>完整路线</b><span>2.40 km</span></button>' +
+    '<b>完整路线</b><span>1.50 km</span></button>' +
     stages
       .map(
         (s, i) =>
@@ -164,6 +166,7 @@ function report(ride) {
     marks +
     '</div><p class="note">心率为模拟值，热量按游戏内骑行功率估算。</p>' +
     '<div class="dialog-actions">' +
+    button('export', '导出 CSV', 'route') +
     button('map', '选择路线', 'map') +
     button('again', '再骑一次', 'restart', 'primary') +
     '</div>'
@@ -202,13 +205,14 @@ class Panels {
       this.restoreFocus = document.activeElement;
       this.wasRiding = ride.mode === 'riding';
       if (this.wasRiding) {
+        this.app.voice.pause();
         ride.pause();
         this.app.hud.paint(ride);
       }
       this.app.release();
       this.app.audio.update(ride);
       this.app.hud.clearToast();
-      for (const id of ['top', 'coach', 'bottom']) el(id).inert = true;
+      for (const id of ['top', 'launch', 'bottom']) el(id).inert = true;
     }
     if (name === 'map' && append) this.selected = ride.practice;
     if (append) this.history.push(name);
@@ -241,7 +245,7 @@ class Panels {
     this.overlay.hidden = true;
     this.dialog.replaceChildren();
     this.review = null;
-    for (const id of ['top', 'coach', 'bottom']) el(id).inert = false;
+    for (const id of ['top', 'launch', 'bottom']) el(id).inert = false;
     if (this.restoreFocus?.isConnected && this.restoreFocus.tagName === 'BUTTON')
       this.restoreFocus.focus({ preventScroll: true });
   }
@@ -259,14 +263,17 @@ class Panels {
     if (action === 'chime') {
       const audio = this.app.audio;
       audio.cuesEnabled = !audio.cuesEnabled;
+      if (audio.cuesEnabled && this.app.ride.mode === 'paused') this.app.voice.interrupted = this.app.voice.last;
+      if (!audio.cuesEnabled) this.app.voice.stop();
       audio.unlock();
       const b = this.dialog.querySelector('[data-action="chime"]');
       b.setAttribute('aria-pressed', String(audio.cuesEnabled));
       b.innerHTML =
-        icon(audio.cuesEnabled ? 'volume' : 'mute') + (audio.cuesEnabled ? '任务音效 · 开' : '任务音效 · 关');
+        icon(audio.cuesEnabled ? 'volume' : 'mute') + (audio.cuesEnabled ? '任务语音 · 开' : '任务语音 · 关');
       return;
     }
     const ride = this.app.ride;
+    if (action === 'export') return saveLog(ride);
     if (action === 'close') return this.close();
     if (action === 'help' || action === 'map') return this.show(action);
     if (action === 'restart' || action === 'chosen' || action === 'again') {

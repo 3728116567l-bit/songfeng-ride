@@ -1,11 +1,11 @@
 // All distances, including the sign positions, are in metres along the road.
-const center = 240;
+const center = 160;
 export const crossing = Object.freeze({
   center,
-  warning: center - 150,
-  limitSign: center - 80,
-  firstSight: center - 180,
-  secondSight: center - 112,
+  warning: center - 66,
+  limitSign: center - 40,
+  firstSight: center - 90,
+  secondSight: center - 64,
   startWalk: center - 26,
   checkFrom: center - 20,
   stop: center - 5.5,
@@ -19,7 +19,7 @@ export const crossing = Object.freeze({
 export const signs = [
   { type: 'warning', s: crossing.warning, reveal: crossing.firstSight, side: 4.95, width: 1.76, height: 2.57, base: 1.02 },
   { type: 'limit', s: crossing.limitSign, reveal: crossing.secondSight, side: 4.87, width: 1.54, height: 1.98, base: 1.08 },
-  { type: 'crossing', s: center + 1.65, reveal: center - 78, side: 4.91, width: 1.55, height: 1.55, base: 1.28 },
+  { type: 'crossing', s: center + 1.65, reveal: center - 55, side: 4.91, width: 1.55, height: 1.55, base: 1.28 },
 ];
 
 // Limit the approach by the available stopping distance while a pedestrian is
@@ -35,6 +35,7 @@ export function yieldToWalker(ride, nextSpeed, dt) {
   const deceleration = 3.25;
   const safe = Math.max(0, Math.sqrt(2 * deceleration * metres) - deceleration * dt * 0.5) * 3.6;
   if (metres <= 0.02 || nextSpeed > safe) {
+    ride.assisted = true;
     ride.braking = true;
     return metres <= 0.02 ? 0 : safe;
   }
